@@ -1,0 +1,42 @@
+{% extends 'shop/base.html' %}
+{% load shop_money %}
+{% block content %}
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-copy">
+    <p class="overline"><span class="accent-dot"></span> Канцелярские товары</p>
+    <h1 id="hero-title">Место для<br>ваших идей<span>.</span></h1>
+    <p class="hero-description">Блокноты, ручки и полезные мелочи для рабочего стола.</p>
+  </div>
+  <div class="hero-art" aria-hidden="true">
+    <svg viewBox="0 0 480 340" fill="none">
+      <defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0v20" stroke="#5a5465" stroke-opacity=".14"/></pattern></defs>
+      <circle cx="278" cy="158" r="142" fill="#c4b6dc"/><circle cx="278" cy="158" r="142" fill="url(#grid)"/>
+      <g transform="rotate(-14 230 165)"><rect x="158" y="63" width="150" height="213" rx="10" fill="#312747"/><rect x="146" y="55" width="150" height="213" rx="9" fill="#fdf8ee" stroke="#312747" stroke-width="2"/><path d="M167 55v213" stroke="#312747" stroke-width="2"/><path d="M187 109h74m-74 24h74m-74 24h74m-74 24h74m-74 24h50" stroke="#c3b4d4" stroke-width="2"/><path d="M134 89h28m-28 38h28m-28 38h28m-28 38h28m-28 38h28" stroke="#312747" stroke-width="5" stroke-linecap="round"/></g>
+      <g transform="rotate(28 352 186)"><path d="M342 100a9 9 0 0 1 18 0v130l-9 21-9-21V100Z" fill="#eaf094" stroke="#312747" stroke-width="2"/><path d="M342 120h18m-18 105h18m-9 26v7" stroke="#312747" stroke-width="2" stroke-linecap="round"/></g>
+      <path d="M373 25v36m-18-18h36M99 226v25m-12-12h25" stroke="#423251" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+  </div>
+</section>
+<section class="catalog-section" aria-labelledby="catalog-heading">
+  <div class="section-heading"><h2 id="catalog-heading">Каталог</h2><span class="quiet small">Все товары</span></div>
+  <div class="product-grid">
+    {% for product in products %}
+    <article class="product-card">
+      <a class="card-image" href="{% url 'shop:product' product.sku %}" aria-label="Подробнее: {{ product.name }}">
+        <img src="{{ product.image_url }}" alt="" width="192" height="192">
+      </a>
+      <div class="card-body">
+        <p class="eyebrow">{{ product.sku }}</p>
+        <h3><a href="{% url 'shop:product' product.sku %}">{{ product.name }}</a></h3>
+        <p class="card-description quiet">{{ product.description }}</p>
+        <div class="card-meta"><strong class="price">{{ product.unit_price_minor|rub }}</strong>
+          {% if product.stock %}<span class="stock">В наличии: {{ product.stock }}</span>{% else %}<span class="stock stock-out">Нет в наличии</span>{% endif %}
+        </div>
+      </div>
+    </article>
+    {% empty %}
+    <p class="quiet">Товары пока не добавлены.</p>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

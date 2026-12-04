@@ -1,0 +1,53 @@
+{% extends 'shop/base.html' %}
+{% load shop_money %}
+{% block title %}Корзина{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'shop:catalog' %}">← Каталог</a>
+<h1 class="page-title">Корзина</h1>
+{% if cart.lines %}
+<div class="columns">
+  <section class="line-list" aria-label="Товары в корзине">
+    {% for line in cart.lines %}
+    <article class="basket-line">
+      <div class="basket-image">{% if line.product %}<img src="{{ line.product.image_url }}" alt="" width="72" height="72">{% endif %}</div>
+      <div class="line-title">
+        <p class="eyebrow">{{ line.sku }}</p>
+        <h2 class="line-name">{% if line.product %}<a href="{% url 'shop:product' line.sku %}">{{ line.product.name }}</a>{% else %}Товар недоступен{% endif %}</h2>
+        {% if line.product %}<p class="quiet small">{{ line.product.unit_price_minor|rub }} за шт.</p>{% endif %}
+        {% if line.unavailable %}
+          <p class="line-warning">Не хватает товара: {% if line.product %}в наличии {{ line.product.stock }} шт.{% else %}позиция недоступна.{% endif %}</p>
+        {% endif %}
+      </div>
+      <p class="price line-price">{{ line.subtotal|rub }}</p>
+      <div class="line-actions">
+        {% if line.product %}
+        <form method="post" action="{% url 'shop:cart_action' line.sku 'update' %}" class="update-form">
+          {% csrf_token %}<label class="sr-only" for="quantity-{{ line.sku }}">Количество: {{ line.product.name }}</label>
+          <input id="quantity-{{ line.sku }}" name="quantity" type="number" min="1" value="{{ line.quantity }}" required>
+          <button class="button button-secondary button-small" type="submit">Обновить</button>
+        </form>
+        {% else %}<span>Количество: {{ line.quantity }}</span>{% endif %}
+        <form method="post" action="{% url 'shop:cart_action' line.sku 'remove' %}">
+          {% csrf_token %}<button class="text-button delete-button" type="submit" aria-label="Удалить {{ line.sku }}">Удалить</button>
+        </form>
+      </div>
+    </article>
+    {% endfor %}
+  </section>
+  <aside class="summary" aria-label="Итог корзины">
+    <h2>К оплате</h2>
+    {% include 'shop/totals.html' with total=cart.total only %}
+    {% if not cart.available %}
+    <p class="line-warning">Чтобы оформить заказ, измените количество или удалите недоступные позиции.</p>
+    {% elif request.user.is_staff %}
+    <p class="quiet small">Оформление доступно только покупателям.</p>
+    {% else %}
+    <a class="button button-full" href="{% url 'shop:checkout' %}">Оформить заказ</a>
+    {% if not request.user.is_authenticated %}<p class="quiet small">Для оформления войдите в аккаунт. Корзина сохранится.</p>{% endif %}
+    {% endif %}
+  </aside>
+</div>
+{% else %}
+<div class="empty"><h2>Корзина пуста</h2><p class="quiet">Добавьте нужные товары из каталога.</p><a class="button" href="{% url 'shop:catalog' %}">Перейти в каталог</a></div>
+{% endif %}
+{% endblock %}

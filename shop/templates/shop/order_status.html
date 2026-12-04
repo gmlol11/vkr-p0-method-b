@@ -1,0 +1,1 @@
+<span class="status{% if order.status == 'paid' %} status-paid{% elif order.status == 'payment_failed' %} status-failed{% endif %}">{{ order.get_status_display }}</span>

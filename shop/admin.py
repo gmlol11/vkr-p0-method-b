@@ -3,6 +3,7 @@ from decimal import Decimal
 from django import forms
 from django.contrib import admin
 from django.contrib.auth.models import Group
+from django.core.files.uploadedfile import UploadedFile
 from django.utils.html import format_html
 
 from .models import MAX_STOCK, Order, OrderLine, Product
@@ -47,7 +48,7 @@ class ProductForm(forms.ModelForm):
         image = self.cleaned_data['image']
         if not image and not self.instance.fixture_image:
             raise forms.ValidationError('Добавьте изображение товара.')
-        if isinstance(image, forms.fields.UploadedFile):
+        if isinstance(image, UploadedFile):
             if image.image.format not in ('PNG', 'JPEG', 'WEBP', 'GIF'):
                 raise forms.ValidationError('Используйте PNG, JPEG, WebP или GIF.')
         return image

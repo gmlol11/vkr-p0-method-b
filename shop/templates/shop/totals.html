@@ -1,0 +1,6 @@
+{% load shop_money %}
+<dl class="totals">
+  <div><dt>Товары</dt><dd>{{ total|rub }}</dd></div>
+  <div><dt>Доставка</dt><dd>{{ 0|rub }}</dd></div>
+  <div class="grand-total"><dt>Итого</dt><dd>{{ total|rub }}</dd></div>
+</dl>

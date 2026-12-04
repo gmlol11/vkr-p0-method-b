@@ -1,0 +1,5 @@
+{% extends 'shop/base.html' %}
+{% block title %}Действие недоступно{% endblock %}
+{% block content %}
+<div class="empty"><p class="eyebrow">Ошибка 403</p><h1>Действие недоступно</h1><p class="quiet">Оформление и оплата доступны только покупателям.</p><a class="button" href="{% url 'shop:catalog' %}">Вернуться в каталог</a></div>
+{% endblock %}

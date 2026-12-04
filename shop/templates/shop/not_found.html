@@ -1,0 +1,5 @@
+{% extends 'shop/base.html' %}
+{% block title %}Страница не найдена{% endblock %}
+{% block content %}
+<div class="empty"><p class="eyebrow">Ошибка 404</p><h1>Страница не найдена</h1><p class="quiet">Проверьте адрес или вернитесь в каталог.</p><a class="button" href="{% url 'shop:catalog' %}">Перейти в каталог</a></div>
+{% endblock %}

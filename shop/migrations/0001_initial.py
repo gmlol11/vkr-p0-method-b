@@ -1,6 +1,5 @@
 import uuid
 
-import django.contrib.auth.validators
 import django.core.validators
 import django.db.models.deletion
 import django.db.models.functions.text

@@ -1,0 +1,37 @@
+{% extends 'shop/base.html' %}
+{% load shop_money %}
+{% block title %}Оформление заказа{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'shop:cart' %}">← Корзина</a>
+<h1 class="page-title">Оформление заказа</h1>
+{% if notice %}<div class="notice notice-error" role="alert">{{ notice }}</div>{% endif %}
+{% if cart.lines %}
+<form method="post" class="columns">
+  {% csrf_token %}<input type="hidden" name="quote" value="{{ quote }}">
+  <section class="panel">
+    <h2>Контакты для доставки</h2>
+    {% include 'shop/form_fields.html' %}
+  </section>
+  <section class="summary">
+    <h2>Ваш заказ</h2>
+    <ul class="checkout-lines">
+    {% for line in cart.lines %}
+      <li><div><strong>{{ line.product.name|default:line.sku }}</strong>
+        {% if line.product %}<span class="quiet small">{{ line.product.unit_price_minor|rub }} × {{ line.quantity }}</span>{% endif %}
+        {% if line.unavailable %}<span class="line-warning">Не хватает товара</span>{% endif %}
+        </div><span class="price">{{ line.subtotal|rub }}</span></li>
+    {% endfor %}
+    </ul>
+    {% include 'shop/totals.html' with total=cart.total only %}
+    {% if cart.available %}
+    <button class="button button-full" type="submit">Подтвердить заказ</button>
+    <p class="quiet small">Учебную оплату можно пройти после создания заказа.</p>
+    {% else %}
+    <p class="line-warning">Проверьте количества в корзине.</p><a class="button button-secondary button-full" href="{% url 'shop:cart' %}">Вернуться в корзину</a>
+    {% endif %}
+  </section>
+</form>
+{% else %}
+<div class="empty"><h2>Корзина пуста</h2><p class="quiet">Добавьте товары, чтобы оформить заказ.</p><a class="button" href="{% url 'shop:catalog' %}">Перейти в каталог</a></div>
+{% endif %}
+{% endblock %}

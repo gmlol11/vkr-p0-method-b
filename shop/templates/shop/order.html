@@ -1,0 +1,56 @@
+{% extends 'shop/base.html' %}
+{% load shop_money %}
+{% block title %}Заказ {{ order.number }}{% endblock %}
+{% block content %}
+{% if request.user.is_staff %}<a class="back-link" href="{% url 'admin:shop_order_changelist' %}">← Все заказы</a>
+{% else %}<a class="back-link" href="{% url 'shop:history' %}">← Мои заказы</a>{% endif %}
+<div class="order-heading">
+  <div><h1 class="page-title">Заказ</h1><p class="order-number">№ {{ order.number }}</p></div>
+  {% include 'shop/order_status.html' %}
+</div>
+<div class="columns">
+  <div class="stack">
+    <section class="panel">
+      <h2>Состав заказа</h2>
+      <ul class="receipt-list">
+      {% for line in order.lines.all %}
+      <li><div><p class="eyebrow">{{ line.sku }}</p><strong>{{ line.name }}</strong><p class="quiet small">{{ line.unit_price_minor|rub }} × {{ line.quantity }}</p></div>
+      <span class="price">{{ line.subtotal|rub }}</span></li>
+      {% endfor %}
+      </ul>
+    </section>
+    <section class="panel">
+      <h2>Контакты для доставки</h2>
+      <dl class="contact-list">
+        {% if request.user.is_staff %}<div><dt>Покупатель</dt><dd>{{ order.buyer.email }}</dd></div>{% endif %}
+        <div><dt>Получатель</dt><dd>{{ order.recipient }}</dd></div>
+        <div><dt>Телефон</dt><dd>{{ order.phone }}</dd></div>
+        <div><dt>Адрес</dt><dd>{{ order.address|linebreaksbr }}</dd></div>
+      </dl>
+    </section>
+  </div>
+  <aside class="summary" aria-label="Оплата заказа">
+    <h2>Оплата заказа</h2>
+    {% include 'shop/totals.html' with total=order.total_minor only %}
+    {% if order.status == 'pending_payment' %}
+      {% if request.user.pk == order.buyer_id and not request.user.is_staff %}
+      <form class="payment-form" method="post" action="{% url 'shop:payment' order.number %}">
+        {% csrf_token %}
+        <fieldset>
+          <legend>Учебная оплата</legend>
+          <p class="quiet small">Деньги не списываются. Выберите исход одной попытки.</p>
+          <label class="radio-option"><input type="radio" name="outcome" value="success" checked> Успех</label>
+          <label class="radio-option"><input type="radio" name="outcome" value="decline"> Отказ</label>
+        </fieldset>
+        <button class="button button-full" type="submit">Оплатить условно</button>
+      </form>
+      {% endif %}
+    {% else %}
+      <p class="confirmed">Подтверждено: <strong>{{ order.confirmed_minor|rub }}</strong></p>
+      {% if order.failure %}<p class="line-warning">Причина: {{ order.get_failure_display }}.</p>
+      <p class="quiet small">Повторная оплата недоступна. Для покупки оформите новый заказ.</p>{% endif %}
+      <a class="button button-secondary button-full" href="{% url 'shop:catalog' %}">Продолжить покупки</a>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}
