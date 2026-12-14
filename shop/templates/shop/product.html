@@ -1,0 +1,23 @@
+{% extends 'shop/base.html' %}
+{% load l10n %}
+
+{% block title %}{{ product.name }}{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'catalog' %}">← К каталогу</a>
+<article class="detail">
+  <div class="product-image detail-image"><img src="{{ product.image.url }}" alt="{{ product.name }}" width="192" height="192"></div>
+  <div class="detail-copy">
+    <div class="product-meta"><span>Код: {{ product.sku }}</span>{% include 'shop/stock.html' %}</div>
+    <h1>{{ product.name }}</h1>
+    <p class="detail-description">{{ product.description|linebreaksbr }}</p>
+    <p class="detail-price money">{{ product.price }} ₽</p>
+    {% if product.stock %}
+      <form class="buy-form" action="{% url 'cart_add' sku=product.sku %}" method="post">
+        {% csrf_token %}
+        <label>Количество<input type="number" name="quantity" value="1" min="1" max="{{ product.stock|unlocalize }}" step="1" required></label>
+        <button class="button" type="submit">Добавить в корзину</button>
+      </form>
+    {% else %}<p class="notice">Товар закончился. Добавить его в корзину пока нельзя.</p>{% endif %}
+  </div>
+</article>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends 'shop/base.html' %}
+{% block content %}
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-copy">
+    <p class="eyebrow"><span class="dot"></span> Магазин канцелярских товаров</p>
+    <h1 id="hero-title">Всё для работы<br>на бумаге<span>.</span></h1>
+    <p>От первой строки до последней закладки.</p>
+  </div>
+  <svg class="hero-art" aria-hidden="true" viewBox="0 0 500 310" fill="none">
+    <path d="M13 220c74 52 178 38 176 1-2-32-75-28-69-5 6 26 166 49 319-39M32 251c86 40 192 42 279 23" stroke="#83947c" stroke-width="1" stroke-dasharray="4 6"/>
+    <g transform="rotate(-13 270 157)">
+      <rect x="178" y="53" width="180" height="219" rx="9" fill="#c4cfb7"/>
+      <rect x="169" y="42" width="180" height="219" rx="9" fill="#fcfaf2" stroke="#263d33" stroke-width="1.3"/>
+      <path d="M187 43v217" stroke="#263d33" stroke-width="1.2"/>
+      <path d="M203 98h125m-125 20h125m-125 20h125m-125 20h125m-125 20h125m-125 20h125m-125 20h125" stroke="#d4dacf"/>
+      <path d="M208 157q16-44 22-43c10 5-17 58-19 55-3-4 38-30 47-14 3 5-12 18-8 20 3 1 17-11 24-10 5 1-1 11 11 10l24-7" stroke="#355849" stroke-width="2" stroke-linecap="round"/>
+      <path d="M306 42h16v43l-8-5-8 5V42Z" fill="#ecd17b" stroke="#263d33" stroke-width="1.1"/>
+    </g>
+    <g transform="rotate(29 380 174)"><path d="M375 83h11v141l-5.5 17-5.5-17V83Z" fill="#325344" stroke="#263d33" stroke-width="1.2"/><path d="M376 86h9V73a4.5 4.5 0 0 0-9 0v13Z" fill="#f0d994" stroke="#263d33" stroke-width="1.2"/><path d="M375 222h11l-5.5 18-5.5-18Z" fill="#e5c895" stroke="#263d33" stroke-width="1.2"/><path d="M388 92v29M378 236h5" stroke="#263d33" stroke-width="1.3" stroke-linecap="round"/></g>
+    <path d="M95 84v24m-12-12h24m-20-8 16 16m0-16-16 16m320-50v16m-8-8h16" stroke="#647f6b" stroke-width="1.2" stroke-linecap="round"/>
+  </svg>
+</section>
+<section class="catalog" aria-labelledby="catalog-title">
+  <div class="section-title"><h2 id="catalog-title">Каталог</h2><span class="caption">Товаров: {{ products|length }}</span></div>
+  <div class="product-grid">
+    {% for product in products %}
+      <article class="product-card">
+        <a href="{% url 'product' sku=product.sku %}" class="product-link">
+          <div class="product-image"><img src="{{ product.image.url }}" alt="" width="192" height="192"></div>
+          <div class="product-body">
+            <div class="product-meta"><span>{{ product.sku }}</span>{% include 'shop/stock.html' %}</div>
+            <h3>{{ product.name }}</h3>
+            <p>{{ product.description }}</p>
+            <div class="product-bottom"><strong class="money">{{ product.price }} ₽</strong><span class="card-arrow" aria-hidden="true">↗</span></div>
+          </div>
+        </a>
+      </article>
+    {% empty %}<p class="muted">В каталоге пока нет товаров.</p>{% endfor %}
+  </div>
+</section>
+{% endblock %}

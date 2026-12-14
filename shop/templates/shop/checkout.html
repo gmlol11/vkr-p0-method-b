@@ -1,0 +1,20 @@
+{% extends 'shop/base.html' %}
+{% block title %}Оформление заказа{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'cart' %}">← В корзину</a>
+<h1 class="page-title">Оформление заказа</h1>
+{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% elif shortage %}<p class="notice error" role="alert">Товара не хватает. Измените количество в корзине.</p>{% endif %}
+<form class="split checkout" action="{% url 'checkout' %}" method="post">
+  {% csrf_token %}<input type="hidden" name="quote" value="{{ quote }}">
+  <section class="panel section"><h2>Контакты получателя</h2>{% include 'shop/fields.html' %}</section>
+  <section class="panel summary">
+    <h2>Состав заказа</h2>
+    <ul class="recap">
+      {% for row in rows %}<li><div>{{ row.product.name }} <span class="caption">× {{ row.quantity }}</span><span class="caption unit">{{ row.product.price }} ₽ за шт.</span>{% if row.shortage %}<span class="error-text unit">В наличии только {{ row.product.stock }} шт.</span>{% endif %}</div><strong class="money">{{ row.subtotal }} ₽</strong></li>{% endfor %}
+    </ul>
+    {% include 'shop/totals.html' %}
+    {% if not shortage %}<button class="button" type="submit">Подтвердить заказ</button>{% endif %}
+    <p class="caption">Оплата — на следующем шаге, в учебном режиме.</p>
+  </section>
+</form>
+{% endblock %}

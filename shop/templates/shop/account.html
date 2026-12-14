@@ -1,0 +1,15 @@
+{% extends 'shop/base.html' %}
+{% block title %}{% if register %}Регистрация{% else %}Вход{% endif %}{% endblock %}
+{% block content %}
+<section class="panel account">
+  <p class="eyebrow"><span class="dot"></span> Аккаунт покупателя</p>
+  <h1>{% if register %}Регистрация{% else %}Вход{% endif %}</h1>
+  <form action="{% if register %}{% url 'register' %}{% else %}{% url 'login' %}{% endif %}" method="post">
+    {% csrf_token %}<input type="hidden" name="next" value="{{ target }}">
+    {% include 'shop/fields.html' %}
+    <button class="button" type="submit">{% if register %}Создать аккаунт{% else %}Войти{% endif %}</button>
+  </form>
+  {% if register %}<p>Уже есть аккаунт? <a href="{% url 'login' %}?next={{ target|urlencode }}">Войти</a></p>
+  {% else %}<p>Нет аккаунта? <a href="{% url 'register' %}?next={{ target|urlencode }}">Зарегистрироваться</a></p>{% endif %}
+</section>
+{% endblock %}

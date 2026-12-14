@@ -1,0 +1,24 @@
+from django.conf import settings
+from django.contrib import admin
+from django.urls import path
+from django.views.static import serve
+
+from shop import views
+
+urlpatterns = [
+    path('admin/', admin.site.urls),
+    path('', views.catalog, name='catalog'),
+    path('products/<slug:sku>/', views.product_detail, name='product'),
+    path('cart/', views.basket, name='cart'),
+    path('cart/<slug:sku>/add/', views.change_cart, {'action': 'add'}, name='cart_add'),
+    path('cart/<slug:sku>/quantity/', views.change_cart, {'action': 'set'}, name='cart_set'),
+    path('cart/<slug:sku>/remove/', views.change_cart, {'action': 'remove'}, name='cart_remove'),
+    path('login/', views.sign_in, name='login'),
+    path('register/', views.register, name='register'),
+    path('logout/', views.sign_out, name='logout'),
+    path('checkout/', views.checkout, name='checkout'),
+    path('orders/', views.history, name='history'),
+    path('orders/<uuid:number>/', views.order_detail, name='order'),
+    path('orders/<uuid:number>/pay/', views.pay, name='pay'),
+    path('media/<path:path>', serve, {'document_root': settings.MEDIA_ROOT}),
+]

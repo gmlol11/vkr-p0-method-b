@@ -1,0 +1,32 @@
+{% extends 'shop/base.html' %}
+{% block title %}Заказ {{ order.number }}{% endblock %}
+{% block content %}
+{% if user.is_staff %}<a class="back" href="{% url 'admin:shop_order_changelist' %}">← Все заказы</a>{% else %}<a class="back" href="{% url 'history' %}">← Мои заказы</a>{% endif %}
+<div class="order-header"><div><h1>Заказ</h1><p class="order-number caption">№ {{ order.number }}</p></div><span class="status {{ order.state }}">{{ order.get_state_display }}</span></div>
+{% if order.failure %}<p class="notice error" role="status">{{ order.get_failure_display }}. Для следующей покупки оформите новый заказ.</p>{% endif %}
+<div class="split">
+  <div class="stack">
+    <section class="panel section"><h2>Товары</h2><ul class="recap">
+      {% for line in order.lines.all %}<li><div><span class="caption unit">{{ line.sku }}</span>{{ line.name }} <span class="caption">× {{ line.quantity }}</span><span class="caption unit">{{ line.unit_price }} ₽ за шт.</span></div><strong class="money">{{ line.subtotal }} ₽</strong></li>{% endfor %}
+    </ul></section>
+    <section class="panel section"><h2>Получатель</h2><dl class="contacts">
+      {% if user.is_staff %}<div><dt>Покупатель</dt><dd>{{ order.owner.email }}</dd></div>{% endif %}
+      <div><dt>Имя</dt><dd>{{ order.recipient }}</dd></div><div><dt>Телефон</dt><dd>{{ order.phone }}</dd></div><div><dt>Адрес</dt><dd>{{ order.address }}</dd></div>
+    </dl></section>
+  </div>
+  <aside class="panel summary">
+    <h2>Оплата</h2>
+    {% include 'shop/totals.html' with total=order.total %}
+    <p class="confirmed"><span>Подтверждено</span><strong class="money">{{ order.paid_amount }} ₽</strong></p>
+    {% if order.state == 'pending_payment' and not user.is_staff %}
+      <form method="post" action="{% url 'pay' number=order.number %}" class="payment-form">
+        {% csrf_token %}
+        <p class="caption">Учебная оплата: реальные деньги не списываются. Для заказа доступна одна попытка.</p>
+        <label for="outcome">Учебный исход</label>
+        <select id="outcome" name="outcome"><option value="success" selected>Успех</option><option value="decline">Отказ</option></select>
+        <button class="button" type="submit">Оплатить условно</button>
+      </form>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}
