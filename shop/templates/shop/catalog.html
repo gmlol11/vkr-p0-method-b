@@ -1,0 +1,26 @@
+{% extends 'shop/base.html' %}
+{% block content %}
+<section class="hero">
+    <p class="eyebrow">Магазин канцтоваров</p>
+    <h1>Всё для идей на бумаге</h1>
+    <p>Блокноты, ручки и полезные мелочи для учёбы и работы.</p>
+</section>
+<h2>Каталог</h2>
+<section class="catalog-grid" aria-label="Товары каталога">
+    {% for product in products %}
+    <article class="tile">
+        <a class="tile-image" href="{% url 'product' product.sku %}" aria-label="Карточка: {{ product.name }}"><img src="{{ product.image.url }}" alt=""></a>
+        <div class="tile-body">
+            <span class="eyebrow">{{ product.sku }}</span>
+            <h3><a href="{% url 'product' product.sku %}">{{ product.name }}</a></h3>
+            <p class="muted">Продавец: {{ product.seller.name }}</p>
+            <p class="muted description">{{ product.description }}</p>
+            <div class="tile-meta">
+                <strong class="price">{{ product.price|floatformat:2 }} ₽</strong>
+                {% include 'shop/stock.html' %}
+            </div>
+        </div>
+    </article>
+    {% empty %}<p>В каталоге пока нет товаров.</p>{% endfor %}
+</section>
+{% endblock %}

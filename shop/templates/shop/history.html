@@ -1,0 +1,25 @@
+{% extends 'shop/base.html' %}
+{% block title %}Мои заказы{% endblock %}
+{% block head %}{% if processing %}<meta http-equiv="refresh" content="1">{% endif %}{% endblock %}
+{% block content %}
+<h1>Мои заказы</h1>
+<div class="history">
+{% for order in orders %}
+    <article class="panel history-item">
+        <div>
+            <p class="eyebrow">{{ order.created|date:'d.m.Y H:i' }}</p>
+            <h2><a href="{% url 'order' order.number %}">Заказ № {{ order.number }}</a></h2>
+            {% if order.status == 'paid' %}
+                <p>{{ order.fulfillment }}</p>
+                <ul class="receipt">{% for line in order.lines.all %}<li>{{ line.name }} · {{ line.part.seller_name }}: отгружено {{ line.shipped }} из {{ line.quantity }}, возвращено {{ line.returned }}</li>{% endfor %}</ul>
+            {% endif %}
+        </div>
+        <div>
+            <span class="pill neutral">{{ order.get_status_display }}</span>
+            <p class="price">Итого: {{ order.total|floatformat:2 }} ₽</p>
+            <p>Оплачено: {{ order.confirmed|floatformat:2 }} ₽<br>Возвращено: {{ order.refunded|floatformat:2 }} ₽{% if order.status == 'paid' %}<br>После возвратов: {{ order.net_paid|floatformat:2 }} ₽{% endif %}</p>
+        </div>
+    </article>
+{% empty %}<div class="panel"><p>У вас ещё нет заказов.</p><a href="{% url 'catalog' %}">Перейти в каталог</a></div>{% endfor %}
+</div>
+{% endblock %}
