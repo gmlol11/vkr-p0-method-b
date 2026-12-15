@@ -53,6 +53,8 @@ def change_cart(request, sku, action):
         new_quantity = form.cleaned_data['quantity'] + (contents.get(key, 0) if action == 'add' else 0)
         if new_quantity > product.available:
             messages.error(request, f'Недостаточно товара «{product.name}». Доступно: {product.available} шт.')
+        elif new_quantity > form.fields['quantity'].max_value:
+            messages.error(request, 'Превышено максимальное количество для одной позиции.')
         else:
             contents[key] = new_quantity
             cart.store(request.session, contents)
@@ -140,7 +142,8 @@ def checkout(request):
             return redirect('order', number=order.number)
     snapshot = cart.summary(cart.rows_for(contents))
     token = cart.quote(revision, snapshot['rows'], request.user.pk)
-    return render(request, 'shop/checkout.html', {**snapshot, 'form': form, 'quote': token, 'error': error})
+    return render(request, 'shop/checkout.html', {**snapshot, 'form': form, 'quote': token, 'error': error,
+                                                 'stock_rejection': error == services.SHORTAGE})
 
 
 @require_safe
@@ -169,8 +172,11 @@ def order_detail(request, number):
 @never_cache
 def pay(request, number):
     result = services.pay_order(request.user, number, request.POST.get('outcome'))
-    if result != 'applied':
+    if result == 'accepted':
+        messages.success(request, 'Заявка принята. Заказ ожидает подтверждения оплаты.')
+    elif result != 'repeat':
         messages.error(request, {'closed': 'Оплата этого заказа уже закрыта.',
+                                 'queued_already': 'Заявка на оплату уже принята.',
                                  'conflict': 'Конфликт идентификатора уведомления.',
                                  'invalid': 'Выберите учебный исход: успех или отказ.'}[result])
     return redirect('order', number=number)
@@ -200,7 +206,8 @@ def payment_event(request, number):
             messages.error(request, 'Конфликт: у этого ID уже есть другой номер заказа или исход.')
         else:
             messages.success(request, {
-                'applied': 'Уведомление обработано.',
+                'accepted': 'Уведомление принято в очередь.',
+                'queued_already': 'Заявка уже в очереди; новое уведомление её не заменило.',
                 'repeat': 'Это уведомление уже получено. Изменений нет.',
                 'closed': 'Оплата уже закрыта. Финансовый результат не изменился.',
             }[result])

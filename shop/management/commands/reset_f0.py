@@ -9,7 +9,7 @@ from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from shop.models import Order, Product, User
+from shop.models import Order, PaymentControl, Product, User
 
 
 class Command(BaseCommand):
@@ -17,6 +17,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument('--yes', action='store_true', help='Подтвердить удаление текущих учебных данных.')
+        parser.add_argument('--layout', choices=['p2', 'w1'], default='p2', help='Разложить F0 по двум складам или только по W1.')
 
     def handle(self, *args, **options):
         if not options['yes']:
@@ -29,14 +30,17 @@ class Command(BaseCommand):
                 if price != Decimal(item['unit_price_minor']).scaleb(-2):
                     raise ValueError(f'Несогласованная цена: {item["sku"]}')
                 image = settings.BASE_DIR / item['image']
+                stock_w2 = {'P-A': 3, 'P-B': 2}.get(item['sku'], 0) if options['layout'] == 'p2' else 0
                 payloads.append((Product(sku=item['sku'], name=item['name'], description=item['description'],
-                                         price=price, stock=item['stock']), image.name, image.read_bytes()))
+                                         price=price, stock=item['stock'] - stock_w2, stock_w2=stock_w2),
+                                 image.name, image.read_bytes()))
         except (OSError, KeyError, ValueError, ArithmeticError) as exc:
             raise CommandError(f'Не удалось прочитать данные F0: {exc}') from exc
         with transaction.atomic():
             LogEntry.objects.all().delete()
             Session.objects.all().delete()
             Order.objects.all().delete()
+            PaymentControl.objects.all().delete()
             Product.objects.all().delete()
             User.objects.all().delete()
             for product, image_name, image_content in payloads:

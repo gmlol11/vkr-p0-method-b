@@ -53,18 +53,25 @@ class CheckoutForm(forms.Form):
 
 
 class ProductAdminForm(forms.ModelForm):
-    stock = StrictIntegerField(label='Физическое наличие (H)', min_value=0, max_value=2_147_483_647)
+    stock = StrictIntegerField(label='W1 · Наличие', min_value=0, max_value=2_147_483_647)
+    stock_w2 = StrictIntegerField(label='W2 · Наличие', min_value=0, max_value=2_147_483_647)
     price = forms.DecimalField(label='Цена, ₽', localize=True, min_value=Decimal('0.01'), max_digits=12,
                                decimal_places=2, help_text='Например: 120,40 или 120.40.')
 
     class Meta:
         model = Product
-        fields = ['sku', 'name', 'description', 'image', 'price', 'stock']
+        fields = ['sku', 'name', 'description', 'image', 'price', 'stock', 'stock_w2']
 
     def clean_stock(self):
         stock = self.cleaned_data['stock']
         if stock < self.instance.reserved:
             raise ValidationError(f'Физическое наличие не может быть меньше резерва ({self.instance.reserved}).')
+        return stock
+
+    def clean_stock_w2(self):
+        stock = self.cleaned_data['stock_w2']
+        if stock < self.instance.reserved_w2:
+            raise ValidationError(f'Физическое наличие не может быть меньше резерва ({self.instance.reserved_w2}).')
         return stock
 
 

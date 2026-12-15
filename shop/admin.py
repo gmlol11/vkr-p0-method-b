@@ -13,16 +13,23 @@ admin.site.index_title = 'Каталог и заказы'
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
     form = ProductAdminForm
-    list_display = ('sku', 'name', 'price', 'stock', 'reserved', 'available_stock')
+    list_display = ('sku', 'name', 'price', 'stock', 'reserved', 'available_stock',
+                    'stock_w2', 'reserved_w2', 'available_stock_w2')
     search_fields = ('sku', 'name')
-    fields = ('sku', 'name', 'description', 'image', 'price', 'stock', 'reserved', 'available_stock')
+    fields = ('sku', 'name', 'description', 'image', 'price', 'stock', 'reserved', 'available_stock',
+              'stock_w2', 'reserved_w2', 'available_stock_w2')
 
     def get_readonly_fields(self, request, obj=None):
-        return ('sku', 'reserved', 'available_stock') if obj else ('reserved', 'available_stock')
+        inventory = ('reserved', 'available_stock', 'reserved_w2', 'available_stock_w2')
+        return ('sku', *inventory) if obj else inventory
 
-    @admin.display(description='Доступно (H−R)')
+    @admin.display(description='W1 · Доступно')
     def available_stock(self, obj):
-        return obj.available if obj else 0
+        return obj.available_w1 if obj else 0
+
+    @admin.display(description='W2 · Доступно')
+    def available_stock_w2(self, obj):
+        return obj.available_w2 if obj else 0
 
     def get_object(self, request, object_id, from_field=None):
         obj = super().get_object(request, object_id, from_field)

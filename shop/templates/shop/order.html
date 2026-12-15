@@ -1,5 +1,6 @@
 {% extends 'shop/base.html' %}
 {% block title %}Заказ {{ order.number }}{% endblock %}
+{% block head %}{% if order.state == 'confirming_payment' and not user.is_staff %}<meta http-equiv="refresh" content="1">{% endif %}{% endblock %}
 {% block content %}
 {% if user.is_staff %}<a class="back" href="{% url 'admin:shop_order_changelist' %}">← Все заказы</a>{% else %}<a class="back" href="{% url 'history' %}">← Мои заказы</a>{% endif %}
 <div class="order-header"><div><h1>Заказ</h1><p class="order-number caption">№ {{ order.number }}</p></div><span class="status {{ order.state }}">{{ order.get_state_display }}</span></div>
@@ -14,6 +15,10 @@
             <div><span class="caption unit">{{ line.sku }}</span>{{ line.name }} <span class="caption">× {{ line.quantity }}</span>
               <span class="caption unit">{{ line.unit_price }} ₽ за шт.</span>
               <span class="caption unit">Отгружено: {{ line.shipped }} из {{ line.quantity }} · Возвращено: {{ line.returned }}</span>
+              {% if user.is_staff %}
+                <span class="caption unit">W1: распределено {{ line.quantity_w1 }} · отгружено {{ line.shipped_w1 }} · возвращено {{ line.returned_w1 }}</span>
+                <span class="caption unit">W2: распределено {{ line.quantity_w2 }} · отгружено {{ line.shipped_w2 }} · возвращено {{ line.returned_w2 }}</span>
+              {% endif %}
             </div>
             <strong class="money">{{ line.subtotal }} ₽</strong>
           </div>
@@ -47,6 +52,7 @@
   </div>
   <aside class="panel summary">
     <h2>Оплата</h2>
+    {% if order.state == 'confirming_payment' %}<p class="notice" role="status">Заявка принята. До подтверждения деньги не списываются, а резерв сохраняется. Отмена недоступна.</p>{% endif %}
     {% include 'shop/totals.html' with total=order.total %}
     <dl class="totals payment-totals">
       <div><dt>Первоначально оплачено</dt><dd class="money">{{ order.paid_amount }} ₽</dd></div>
@@ -77,7 +83,7 @@
       </form>
       {% with events=order.payment_events.all %}{% if events %}
         <h3 class="event-heading">Полученные уведомления</h3>
-        <ul class="event-list caption">{% for event in events %}<li><code>{{ event.pk }}</code> · {{ event.get_outcome_display }}</li>{% endfor %}</ul>
+        <ul class="event-list caption">{% for event in events %}<li><code>{{ event.pk }}</code> · {{ event.get_outcome_display }}{% if event.queued %} · в очереди{% endif %}</li>{% endfor %}</ul>
       {% endif %}{% endwith %}
     {% endif %}
   </aside>

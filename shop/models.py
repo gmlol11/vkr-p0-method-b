@@ -49,8 +49,10 @@ class Product(models.Model):
     image = models.ImageField('Изображение', upload_to='products/')
     price = models.DecimalField('Цена, ₽', max_digits=12, decimal_places=2,
                                 validators=[MinValueValidator(Decimal('0.01'))])
-    stock = models.PositiveBigIntegerField('Физическое наличие (H)')
-    reserved = models.PositiveBigIntegerField('Резерв (R)', default=0, editable=False)
+    stock = models.PositiveBigIntegerField('W1 · Наличие')
+    reserved = models.PositiveBigIntegerField('W1 · Резерв', default=0, editable=False)
+    stock_w2 = models.PositiveBigIntegerField('W2 · Наличие', default=0)
+    reserved_w2 = models.PositiveBigIntegerField('W2 · Резерв', default=0, editable=False)
 
     class Meta:
         ordering = ['sku']
@@ -59,11 +61,20 @@ class Product(models.Model):
         constraints = [
             models.CheckConstraint(condition=Q(price__gt=0), name='product_price_positive'),
             models.CheckConstraint(condition=Q(reserved__lte=F('stock')), name='product_reserve_within_stock'),
+            models.CheckConstraint(condition=Q(reserved_w2__lte=F('stock_w2')), name='product_w2_reserve_within_stock'),
         ]
 
     @property
     def available(self):
+        return self.available_w1 + self.available_w2
+
+    @property
+    def available_w1(self):
         return self.stock - self.reserved
+
+    @property
+    def available_w2(self):
+        return self.stock_w2 - self.reserved_w2
 
     def __str__(self):
         return f'{self.sku} · {self.name}'
@@ -72,6 +83,7 @@ class Product(models.Model):
 class Order(models.Model):
     class State(models.TextChoices):
         PENDING = 'pending_payment', 'Ожидает оплаты'
+        CONFIRMING = 'confirming_payment', 'Ожидает подтверждения'
         PAID = 'paid', 'Оплачен'
         FAILED = 'payment_failed', 'Ошибка оплаты'
         CANCELLED = 'cancelled', 'Отменён'
@@ -100,7 +112,7 @@ class Order(models.Model):
         constraints = [
             models.CheckConstraint(condition=Q(total__gt=0), name='order_total_positive'),
             models.CheckConstraint(
-                condition=(Q(state='pending_payment', failure='', paid_amount=0)
+                condition=(Q(state__in=['pending_payment', 'confirming_payment'], failure='', paid_amount=0)
                            | Q(state='paid', failure='', paid_amount=F('total'))
                            | Q(state='payment_failed', failure__in=['provider_decline', 'insufficient_stock'], paid_amount=0)
                            | Q(state='cancelled', failure__in=['', 'migration_shortage'], paid_amount=0)),
@@ -138,6 +150,9 @@ class OrderLine(models.Model):
     quantity = models.PositiveIntegerField('Количество')
     shipped = models.PositiveIntegerField('Отгружено', default=0)
     returned = models.PositiveIntegerField('Возвращено', default=0)
+    quantity_w2 = models.PositiveIntegerField('Резервировано на W2', default=0)
+    shipped_w2 = models.PositiveIntegerField('Отгружено с W2', default=0)
+    returned_w2 = models.PositiveIntegerField('Возвращено на W2', default=0)
 
     class Meta:
         ordering = ['id']
@@ -148,11 +163,28 @@ class OrderLine(models.Model):
             models.CheckConstraint(condition=Q(unit_price__gt=0, quantity__gt=0), name='order_line_values_positive'),
             models.CheckConstraint(condition=Q(returned__lte=F('shipped'), shipped__lte=F('quantity')),
                                    name='order_line_fulfillment_bounds'),
+            models.CheckConstraint(condition=Q(
+                quantity_w2__lte=F('quantity'), shipped_w2__lte=F('quantity_w2'), returned_w2__lte=F('shipped_w2'),
+                shipped__lte=F('quantity') - F('quantity_w2') + F('shipped_w2'),
+                returned__lte=F('shipped') - F('shipped_w2') + F('returned_w2'),
+            ) & Q(shipped_w2__lte=F('shipped'), returned_w2__lte=F('returned')), name='order_line_warehouse_bounds'),
         ]
 
     @property
     def subtotal(self):
         return self.unit_price * self.quantity
+
+    @property
+    def quantity_w1(self):
+        return self.quantity - self.quantity_w2
+
+    @property
+    def shipped_w1(self):
+        return self.shipped - self.shipped_w2
+
+    @property
+    def returned_w1(self):
+        return self.returned - self.returned_w2
 
     def __str__(self):
         return self.name
@@ -166,6 +198,12 @@ class PaymentEvent(models.Model):
     id = models.CharField('ID уведомления', max_length=80, primary_key=True)
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='payment_events')
     outcome = models.CharField('Исход', max_length=7, choices=Outcome)
+    queued = models.BooleanField(default=False, db_index=True)
 
     class Meta:
         ordering = ['id']
+        constraints = [models.UniqueConstraint(fields=['order'], condition=Q(queued=True), name='one_queued_payment')]
+
+
+class PaymentControl(models.Model):
+    paused = models.BooleanField(default=False)
