@@ -24,5 +24,11 @@ urlpatterns = [
     path('orders/<uuid:number>/payment-event/', views.payment_event, name='payment_event'),
     path('orders/<uuid:number>/lines/<int:line_id>/ship/', views.fulfillment, {'returning': False}, name='ship'),
     path('orders/<uuid:number>/lines/<int:line_id>/return/', views.fulfillment, {'returning': True}, name='return_line'),
+    path('seller/', views.seller_home, name='seller_home'),
+    path('seller/parts/<uuid:number>/', views.seller_part, name='seller_part'),
+    path('seller/parts/<uuid:number>/lines/<int:line_id>/ship/', views.seller_fulfillment,
+         {'returning': False}, name='seller_ship'),
+    path('seller/parts/<uuid:number>/lines/<int:line_id>/return/', views.seller_fulfillment,
+         {'returning': True}, name='seller_return'),
     path('media/<path:path>', serve, {'document_root': settings.MEDIA_ROOT}),
 ]

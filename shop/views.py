@@ -19,12 +19,12 @@ User = get_user_model()
 
 @require_safe
 def catalog(request):
-    return render(request, 'shop/catalog.html', {'products': Product.objects.all()})
+    return render(request, 'shop/catalog.html', {'products': Product.objects.select_related('seller')})
 
 
 @require_safe
 def product_detail(request, sku):
-    product = get_object_or_404(Product, sku=sku)
+    product = get_object_or_404(Product.objects.select_related('seller'), sku=sku)
     return render(request, 'shop/product.html', {'product': product})
 
 
@@ -79,6 +79,8 @@ def sign_in(request):
     form.fields['email'].widget.attrs['autocomplete'] = 'username'
     if request.method == 'POST' and form.is_valid():
         auth_login(request, form.user)
+        if form.user.is_seller and not form.user.is_staff:
+            return redirect('seller_home')
         return redirect(target or reverse('cart' if cart.quantities(request.session) else 'catalog'))
     return render(request, 'shop/account.html', {'form': form, 'target': target, 'register': False})
 
@@ -114,7 +116,7 @@ def sign_out(request):
 def buyer_access(request):
     if not request.user.is_authenticated:
         return redirect_to_login(request.get_full_path(), reverse('login'))
-    if request.user.is_staff:
+    if request.user.is_staff or request.user.is_seller:
         raise PermissionDenied
     return None
 
@@ -152,7 +154,7 @@ def history(request):
     response = buyer_access(request)
     if response:
         return response
-    orders = Order.objects.filter(owner=request.user).prefetch_related('lines')
+    orders = Order.objects.filter(owner=request.user).prefetch_related('lines__part')
     return render(request, 'shop/history.html', {'orders': orders})
 
 
@@ -161,8 +163,10 @@ def history(request):
 def order_detail(request, number):
     if not request.user.is_authenticated:
         return redirect_to_login(request.get_full_path(), reverse('login'))
-    orders = Order.objects.select_related('owner').prefetch_related('lines')
+    orders = Order.objects.select_related('owner').prefetch_related('parts__lines')
     if not request.user.is_staff:
+        if request.user.is_seller:
+            raise Http404
         orders = orders.filter(owner=request.user)
     order = get_object_or_404(orders, number=number)
     return render(request, 'shop/order.html', {'order': order, 'event_form': PaymentEventForm()})
@@ -230,6 +234,42 @@ def fulfillment(request, number, line_id, returning):
         else:
             messages.success(request, 'Возврат принят.' if returning else 'Отгрузка сохранена.')
     return redirect('order', number=number)
+
+
+@require_safe
+@never_cache
+def seller_home(request):
+    if not request.user.is_authenticated:
+        return redirect_to_login(request.get_full_path(), reverse('login'))
+    parts = services.seller_parts(request.user).select_related('order').prefetch_related('lines').order_by('-pk')
+    return render(request, 'shop/seller_home.html', {'parts': parts, 'seller': request.user.seller_profile})
+
+
+@require_safe
+@never_cache
+def seller_part(request, number):
+    parts = services.seller_parts(request.user).select_related('order').prefetch_related('lines')
+    part = get_object_or_404(parts, number=number)
+    return render(request, 'shop/seller_part.html', {'part': part})
+
+
+@require_POST
+@never_cache
+def seller_fulfillment(request, number, line_id, returning):
+    part = get_object_or_404(services.seller_parts(request.user), number=number)
+    if not part.lines.filter(pk=line_id).exists():
+        raise Http404
+    form = QuantityForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, 'Количество должно быть положительным целым числом.')
+    else:
+        error = services.fulfill_seller_line(request.user, number, line_id, form.cleaned_data['quantity'],
+                                             returning=returning)
+        if error:
+            messages.error(request, error)
+        else:
+            messages.success(request, 'Возврат принят.' if returning else 'Отгрузка сохранена.')
+    return redirect('seller_part', number=number)
 
 
 def csrf_failure(request, reason=''):

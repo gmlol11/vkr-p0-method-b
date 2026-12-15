@@ -9,41 +9,20 @@
   <div class="stack">
     <section class="panel section"><h2>Товары</h2>
       <p class="caption">Исполнение: <strong>{{ order.fulfillment }}</strong></p>
-      <ul class="recap fulfillment-list">
-        {% for line in order.lines.all %}<li>
-          <div class="line-overview">
-            <div><span class="caption unit">{{ line.sku }}</span>{{ line.name }} <span class="caption">× {{ line.quantity }}</span>
-              <span class="caption unit">{{ line.unit_price }} ₽ за шт.</span>
-              <span class="caption unit">Отгружено: {{ line.shipped }} из {{ line.quantity }} · Возвращено: {{ line.returned }}</span>
-              {% if user.is_staff %}
-                <span class="caption unit">W1: распределено {{ line.quantity_w1 }} · отгружено {{ line.shipped_w1 }} · возвращено {{ line.returned_w1 }}</span>
-                <span class="caption unit">W2: распределено {{ line.quantity_w2 }} · отгружено {{ line.shipped_w2 }} · возвращено {{ line.returned_w2 }}</span>
-              {% endif %}
-            </div>
-            <strong class="money">{{ line.subtotal }} ₽</strong>
-          </div>
-          {% if user.is_staff and order.state == 'paid' %}
-            <div class="staff-line-actions">
-              {% if line.shipped < line.quantity %}
-                <form method="post" action="{% url 'ship' number=order.number line_id=line.pk %}">
-                  {% csrf_token %}
-                  <label for="ship-{{ line.pk }}">К отгрузке</label>
-                  <input id="ship-{{ line.pk }}" name="quantity" type="number" min="1" step="1" value="1" required>
-                  <button class="button secondary small" type="submit">Отгрузить</button>
-                </form>
-              {% endif %}
-              {% if line.returned < line.shipped %}
-                <form method="post" action="{% url 'return_line' number=order.number line_id=line.pk %}">
-                  {% csrf_token %}
-                  <label for="return-{{ line.pk }}">К возврату</label>
-                  <input id="return-{{ line.pk }}" name="quantity" type="number" min="1" step="1" value="1" required>
-                  <button class="button secondary small" type="submit">Принять возврат</button>
-                </form>
-              {% endif %}
-            </div>
-          {% endif %}
-        </li>{% endfor %}
-      </ul>
+      {% for part in order.parts.all %}
+        <section class="seller-group">
+          <h3>{{ part.seller_name }}</h3>
+          <p class="caption order-number">Часть № {{ part.number }}</p>
+          <ul class="recap fulfillment-list">
+            {% for line in part.lines.all %}
+              {% url 'ship' number=order.number line_id=line.pk as ship_url %}
+              {% url 'return_line' number=order.number line_id=line.pk as return_url %}
+              {% include 'shop/part_line.html' with line=line warehouse=user.is_staff operator=user.is_staff state=order.state ship_url=ship_url return_url=return_url csrf_token=csrf_token only %}
+            {% endfor %}
+          </ul>
+          {% if user.is_staff %}{% include 'shop/settlement.html' with values=part.settlement rate=part.commission_rate only %}{% endif %}
+        </section>
+      {% endfor %}
     </section>
     <section class="panel section"><h2>Получатель</h2><dl class="contacts">
       {% if user.is_staff %}<div><dt>Покупатель</dt><dd>{{ order.owner.email }}</dd></div>{% endif %}

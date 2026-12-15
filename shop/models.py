@@ -1,8 +1,8 @@
 import uuid
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP, localcontext
 
 from django.contrib.auth.models import AbstractUser, BaseUserManager
-from django.core.validators import MinValueValidator, RegexValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import F, Q
 from django.db.models.functions import Lower
@@ -36,8 +36,31 @@ class User(AbstractUser):
     REQUIRED_FIELDS = []
     objects = UserManager()
 
+    @property
+    def is_seller(self):
+        return hasattr(self, 'seller_profile')
+
     class Meta:
         constraints = [models.UniqueConstraint(Lower('email'), name='user_email_case_insensitive')]
+
+
+class Seller(models.Model):
+    code = models.CharField('Код продавца', max_length=24, unique=True)
+    name = models.CharField('Название продавца', max_length=120)
+    account = models.OneToOneField(User, on_delete=models.PROTECT, related_name='seller_profile', null=True, blank=True)
+    commission_rate = models.DecimalField('Комиссия, %', max_digits=5, decimal_places=2, validators=[
+        MinValueValidator(Decimal('0.00')), MaxValueValidator(Decimal('100.00')),
+    ])
+
+    class Meta:
+        ordering = ['code']
+        verbose_name = 'продавец'
+        verbose_name_plural = 'продавцы'
+        constraints = [models.CheckConstraint(condition=Q(commission_rate__gte=0, commission_rate__lte=100),
+                                              name='seller_rate_percent')]
+
+    def __str__(self):
+        return f'{self.code} · {self.name}'
 
 
 class Product(models.Model):
@@ -45,6 +68,7 @@ class Product(models.Model):
         RegexValidator(r'\A[a-zA-Z0-9_-]+\Z', 'Используйте латинские буквы, цифры, дефис или подчёркивание.'),
     ])
     name = models.CharField('Название', max_length=200)
+    seller = models.ForeignKey(Seller, on_delete=models.PROTECT, verbose_name='Продавец')
     description = models.TextField('Описание')
     image = models.ImageField('Изображение', upload_to='products/')
     price = models.DecimalField('Цена, ₽', max_digits=12, decimal_places=2,
@@ -141,8 +165,42 @@ class Order(models.Model):
         return self.paid_amount - self.refunded_amount
 
 
+class OrderPart(models.Model):
+    number = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='parts')
+    seller = models.ForeignKey(Seller, on_delete=models.PROTECT)
+    seller_name = models.CharField(max_length=120)
+    commission_rate = models.DecimalField(max_digits=5, decimal_places=2)
+
+    class Meta:
+        ordering = ['id']
+        constraints = [
+            models.UniqueConstraint(fields=['order', 'seller'], name='one_part_per_seller'),
+            models.CheckConstraint(condition=Q(commission_rate__gte=0, commission_rate__lte=100),
+                                   name='part_rate_percent'),
+        ]
+
+    @property
+    def settlement(self):
+        zero = Decimal('0.00')
+        paid = refunded = zero
+        if self.order.state == Order.State.PAID:
+            lines = list(self.lines.all())
+            paid = sum((line.subtotal for line in lines), zero)
+            refunded = sum((line.unit_price * line.returned for line in lines), zero)
+        base = paid - refunded
+        with localcontext() as context:
+            context.prec = 36
+            commission = (base * self.commission_rate / 100).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+        return {'paid': paid, 'refunded': refunded, 'base': base, 'commission': commission, 'payout': base - commission}
+
+    def __str__(self):
+        return str(self.number)
+
+
 class OrderLine(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='lines')
+    part = models.ForeignKey(OrderPart, on_delete=models.CASCADE, related_name='lines')
     product = models.ForeignKey(Product, on_delete=models.PROTECT)
     sku = models.CharField('Код товара', max_length=40)
     name = models.CharField('Название', max_length=200)

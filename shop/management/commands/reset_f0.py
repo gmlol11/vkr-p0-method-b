@@ -9,7 +9,8 @@ from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from shop.models import Order, PaymentControl, Product, User
+from shop.demo_sellers import provision_demo_sellers
+from shop.models import Order, PaymentControl, Product, Seller, User
 
 
 class Command(BaseCommand):
@@ -18,6 +19,7 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument('--yes', action='store_true', help='Подтвердить удаление текущих учебных данных.')
         parser.add_argument('--layout', choices=['p2', 'w1'], default='p2', help='Разложить F0 по двум складам или только по W1.')
+        parser.add_argument('--sellers', choices=['mixed', 'single'], default='mixed', help='Смешанный каталог или все товары у V1.')
 
     def handle(self, *args, **options):
         if not options['yes']:
@@ -42,12 +44,16 @@ class Command(BaseCommand):
             Order.objects.all().delete()
             PaymentControl.objects.all().delete()
             Product.objects.all().delete()
+            Seller.objects.all().delete()
             User.objects.all().delete()
+            sellers = provision_demo_sellers()
             for product, image_name, image_content in payloads:
+                code = 'V2' if options['sellers'] == 'mixed' and product.sku in ('P-B', 'P-D') else 'V1'
+                product.seller = sellers[code]
                 product.image.save(image_name, ContentFile(image_content), save=False)
                 product.full_clean()
                 product.save()
             for item in fixture['users']:
                 create = User.objects.create_superuser if item['role'] == 'admin' else User.objects.create_user
                 create(email=item['email'], password=item['password'])
-        self.stdout.write(self.style.SUCCESS(f'F0 загружен: {len(payloads)} товара, {len(fixture["users"])} аккаунта.'))
+        self.stdout.write(self.style.SUCCESS(f'F0 загружен: {len(payloads)} товара, {len(fixture["users"]) + len(sellers)} аккаунтов.'))

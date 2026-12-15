@@ -43,6 +43,8 @@ def rows_for(contents, *, lock=False):
     products = Product.objects.filter(pk__in=contents).order_by('pk')
     if lock:
         products = products.select_for_update()
+    else:
+        products = products.select_related('seller')
     return [Row(product, contents[str(product.pk)]) for product in products]
 
 
@@ -54,7 +56,8 @@ def summary(rows):
 
 
 def quote_data(revision, rows, buyer_id):
-    return [revision, buyer_id, [[row.product.pk, row.quantity, str(row.product.price)] for row in rows]]
+    return [revision, buyer_id, [[row.product.pk, row.quantity, str(row.product.price), row.product.seller_id]
+                                 for row in rows]]
 
 
 def quote(revision, rows, buyer_id):

@@ -30,7 +30,7 @@
           <div class="product-body">
             <div class="product-meta"><span>{{ product.sku }}</span>{% include 'shop/stock.html' %}</div>
             <h3>{{ product.name }}</h3>
-            <p>{{ product.description }}</p>
+            <p>{{ product.description }}</p><p>Продавец: {{ product.seller.name }}</p>
             <div class="product-bottom"><strong class="money">{{ product.price }} ₽</strong><span class="card-arrow" aria-hidden="true">↗</span></div>
           </div>
         </a>

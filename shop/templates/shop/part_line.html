@@ -1,0 +1,33 @@
+<li>
+  <div class="line-overview">
+    <div><span class="caption unit">{{ line.sku }}</span>{{ line.name }} <span class="caption">× {{ line.quantity }}</span>
+      <span class="caption unit">{{ line.unit_price }} ₽ за шт.</span>
+      <span class="caption unit">Отгружено: {{ line.shipped }} из {{ line.quantity }} · Возвращено: {{ line.returned }}</span>
+      {% if warehouse %}
+        <span class="caption unit">W1: распределено {{ line.quantity_w1 }} · отгружено {{ line.shipped_w1 }} · возвращено {{ line.returned_w1 }}</span>
+        <span class="caption unit">W2: распределено {{ line.quantity_w2 }} · отгружено {{ line.shipped_w2 }} · возвращено {{ line.returned_w2 }}</span>
+      {% endif %}
+    </div>
+    <strong class="money">{{ line.subtotal }} ₽</strong>
+  </div>
+  {% if operator and state == 'paid' %}
+    <div class="staff-line-actions">
+      {% if line.shipped < line.quantity %}
+        <form method="post" action="{{ ship_url }}">
+          {% csrf_token %}
+          <label for="ship-{{ line.pk }}">К отгрузке</label>
+          <input id="ship-{{ line.pk }}" name="quantity" type="number" min="1" step="1" value="1" required>
+          <button class="button secondary small" type="submit">Отгрузить</button>
+        </form>
+      {% endif %}
+      {% if line.returned < line.shipped %}
+        <form method="post" action="{{ return_url }}">
+          {% csrf_token %}
+          <label for="return-{{ line.pk }}">К возврату</label>
+          <input id="return-{{ line.pk }}" name="quantity" type="number" min="1" step="1" value="1" required>
+          <button class="button secondary small" type="submit">Принять возврат</button>
+        </form>
+      {% endif %}
+    </div>
+  {% endif %}
+</li>

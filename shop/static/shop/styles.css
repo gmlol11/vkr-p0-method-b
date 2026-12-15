@@ -135,6 +135,8 @@ label { display: block; font-size: .88rem; font-weight: 650; margin-bottom: 5px;
 .payment-form { margin-top: 16px; display: grid; gap: 8px; }
 .payment-form label { margin: 0; }
 .fulfillment-list li { display: block; }
+.seller-group { margin-top: 16px; min-width: 0; }
+.seller-group + .seller-group { padding-top: 14px; border-top: 1px solid var(--line); }
 .line-overview { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .staff-line-actions { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; }
 .staff-line-actions input { width: 72px; }

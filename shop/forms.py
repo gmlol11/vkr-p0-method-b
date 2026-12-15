@@ -5,7 +5,7 @@ from django import forms
 from django.contrib.auth import authenticate
 from django.core.exceptions import ValidationError
 
-from .models import PaymentEvent, Product, normalize_email
+from .models import PaymentEvent, Product, Seller, normalize_email
 
 
 class StrictIntegerField(forms.IntegerField):
@@ -60,7 +60,7 @@ class ProductAdminForm(forms.ModelForm):
 
     class Meta:
         model = Product
-        fields = ['sku', 'name', 'description', 'image', 'price', 'stock', 'stock_w2']
+        fields = ['sku', 'name', 'seller', 'description', 'image', 'price', 'stock', 'stock_w2']
 
     def clean_stock(self):
         stock = self.cleaned_data['stock']
@@ -73,6 +73,15 @@ class ProductAdminForm(forms.ModelForm):
         if stock < self.instance.reserved_w2:
             raise ValidationError(f'Физическое наличие не может быть меньше резерва ({self.instance.reserved_w2}).')
         return stock
+
+
+class SellerAdminForm(forms.ModelForm):
+    commission_rate = forms.DecimalField(label='Комиссия, %', localize=True, min_value=Decimal('0.00'),
+                                         max_value=Decimal('100.00'), max_digits=5, decimal_places=2)
+
+    class Meta:
+        model = Seller
+        fields = ['commission_rate']
 
 
 class PaymentEventForm(forms.Form):

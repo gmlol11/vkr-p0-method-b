@@ -105,8 +105,8 @@ class Command(BaseCommand):
         fixture = json.loads((settings.BASE_DIR / 'F0.json').read_text(encoding='utf-8'))
         contact = fixture['contacts']['K1']
         contacts = {'recipient': contact['name'], 'phone': contact['phone'], 'address': contact['address']}
-        image = Product.objects.filter(sku='P-A').values_list('image', flat=True).first()
-        if not image:
+        example = Product.objects.filter(sku='P-A').values('image', 'seller_id').first()
+        if not example or not example['image']:
             raise CommandError('Сначала загрузите F0 в изолированную БД.')
         if Product.objects.filter(sku__in=skus).exists():
             raise CommandError('Учебные SKU уже существуют. Начните с чистой копии F0.')
@@ -114,7 +114,7 @@ class Command(BaseCommand):
         password = make_password(f'Synthetic-{alias}')
         with transaction.atomic():
             products = Product.objects.bulk_create([
-                Product(sku=sku, name=sku, description='Учебное оформление P2', image=image,
+                Product(sku=sku, name=sku, description='Учебное оформление P2', **example,
                         price=Decimal('100.00'), stock=0, stock_w2=1) for sku in skus
             ])
             users = iter(User.objects.bulk_create([

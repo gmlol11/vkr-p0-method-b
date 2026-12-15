@@ -2,8 +2,8 @@ from django.contrib import admin
 from django.urls import reverse
 from django.utils.html import format_html
 
-from .forms import ProductAdminForm
-from .models import Order, OrderLine, Product
+from .forms import ProductAdminForm, SellerAdminForm
+from .models import Order, OrderLine, Product, Seller
 
 admin.site.site_header = 'Линия · управление магазином'
 admin.site.site_title = 'Линия · администрирование'
@@ -13,10 +13,11 @@ admin.site.index_title = 'Каталог и заказы'
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
     form = ProductAdminForm
-    list_display = ('sku', 'name', 'price', 'stock', 'reserved', 'available_stock',
+    list_display = ('sku', 'name', 'seller', 'price', 'stock', 'reserved', 'available_stock',
                     'stock_w2', 'reserved_w2', 'available_stock_w2')
+    list_select_related = ('seller',)
     search_fields = ('sku', 'name')
-    fields = ('sku', 'name', 'description', 'image', 'price', 'stock', 'reserved', 'available_stock',
+    fields = ('sku', 'name', 'seller', 'description', 'image', 'price', 'stock', 'reserved', 'available_stock',
               'stock_w2', 'reserved_w2', 'available_stock_w2')
 
     def get_readonly_fields(self, request, obj=None):
@@ -36,6 +37,20 @@ class ProductAdmin(admin.ModelAdmin):
         if obj is not None and request.method == 'POST' and request.resolver_match.url_name == 'shop_product_change':
             return self.get_queryset(request).select_for_update().get(pk=obj.pk)
         return obj
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Seller)
+class SellerAdmin(admin.ModelAdmin):
+    form = SellerAdminForm
+    list_display = ('code', 'name', 'commission_rate')
+    fields = ('code', 'name', 'commission_rate')
+    readonly_fields = ('code', 'name')
+
+    def has_add_permission(self, request):
+        return False
 
     def has_delete_permission(self, request, obj=None):
         return False

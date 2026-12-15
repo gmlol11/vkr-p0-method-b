@@ -10,7 +10,7 @@
   <section class="panel summary">
     <h2>Состав заказа</h2>
     <ul class="recap">
-      {% for row in rows %}<li><div>{{ row.product.name }} <span class="caption">× {{ row.quantity }}</span><span class="caption unit">{{ row.product.price }} ₽ за шт.</span>{% if row.shortage %}<span class="error-text unit">Доступно только {{ row.product.available }} шт.</span>{% endif %}</div><strong class="money">{{ row.subtotal }} ₽</strong></li>{% endfor %}
+      {% for row in rows %}<li><div>{{ row.product.name }} <span class="caption">× {{ row.quantity }}</span><span class="caption unit">Продавец: {{ row.product.seller.name }}</span><span class="caption unit">{{ row.product.price }} ₽ за шт.</span>{% if row.shortage %}<span class="error-text unit">Доступно только {{ row.product.available }} шт.</span>{% endif %}</div><strong class="money">{{ row.subtotal }} ₽</strong></li>{% endfor %}
     </ul>
     {% include 'shop/totals.html' %}
     {% if not shortage %}<button class="button" type="submit">Подтвердить заказ</button>{% endif %}

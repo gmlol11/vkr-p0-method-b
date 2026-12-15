@@ -1,0 +1,15 @@
+{% extends 'shop/base.html' %}
+{% block title %}Кабинет продавца{% endblock %}
+{% block content %}
+<p class="eyebrow">Кабинет продавца · {{ seller.code }}</p>
+<h1 class="page-title">{{ seller.name }}</h1>
+{% if parts %}
+  <ul class="history-list panel">
+    {% for part in parts %}<li><a href="{% url 'seller_part' number=part.number %}">
+      <span><strong class="order-number">Часть № {{ part.number }}</strong><span class="caption unit">Позиций: {{ part.lines.all|length }}</span></span>
+      <span class="status {{ part.order.state }}">{{ part.order.get_state_display }}</span>
+      <strong class="money">К выплате: {{ part.settlement.payout }} ₽</strong>
+    </a></li>{% endfor %}
+  </ul>
+{% else %}<section class="panel empty"><h2>Частей заказов пока нет</h2><p>Здесь появятся покупки с вашими товарами.</p></section>{% endif %}
+{% endblock %}

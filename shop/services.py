@@ -4,7 +4,7 @@ from django.db import transaction
 from django.http import Http404
 
 from . import cart
-from .models import Order, OrderLine, PaymentControl, PaymentEvent, Product
+from .models import Order, OrderLine, OrderPart, PaymentControl, PaymentEvent, Product, Seller
 
 
 SHORTAGE = 'Для оформления не хватает товара. Измените количество в корзине.'
@@ -24,6 +24,12 @@ def place_order(buyer, contents, revision, token, contacts):
     if not cart.matches(token, revision, rows, buyer.pk):
         return None, 'Сумма или состав корзины изменились. Проверьте новый итог и подтвердите ещё раз.'
     order = Order.objects.create(owner=buyer, checkout_key=revision, total=snapshot['total'], **contacts)
+    sellers = Seller.objects.in_bulk({row.product.seller_id for row in rows})
+    parts = OrderPart.objects.bulk_create([
+        OrderPart(order=order, seller=seller, seller_name=seller.name, commission_rate=seller.commission_rate)
+        for seller in sellers.values()
+    ])
+    parts_by_seller = {part.seller_id: part for part in parts}
     lines = []
     for row in rows:
         product = row.product
@@ -31,7 +37,8 @@ def place_order(buyer, contents, revision, token, contacts):
         from_w2 = row.quantity - from_w1
         product.reserved += from_w1
         product.reserved_w2 += from_w2
-        lines.append(OrderLine(order=order, product=product, sku=product.sku, name=product.name,
+        lines.append(OrderLine(order=order, part=parts_by_seller[product.seller_id], product=product,
+                               sku=product.sku, name=product.name,
                                unit_price=product.price, quantity=row.quantity, quantity_w2=from_w2))
     OrderLine.objects.bulk_create(lines)
     Product.objects.bulk_update([row.product for row in rows], ['reserved', 'reserved_w2'])
@@ -45,6 +52,8 @@ def locked_order(actor, number, *, staff_allowed):
     if actor.is_staff:
         if not staff_allowed:
             raise Http404
+    elif actor.is_seller:
+        raise Http404
     else:
         orders = orders.filter(owner=actor)
     order = orders.first()
@@ -145,6 +154,28 @@ def fulfill_order_line(staff, number, line_id, quantity, *, returning):
     line = order.lines.filter(pk=line_id).first()
     if line is None:
         raise Http404
+    return fulfill_locked_line(order, line, quantity, returning=returning)
+
+
+def seller_parts(actor):
+    if not actor.is_authenticated or actor.is_staff or not actor.is_seller:
+        raise Http404
+    return OrderPart.objects.filter(seller__account=actor)
+
+
+@transaction.atomic
+def fulfill_seller_line(actor, number, line_id, quantity, *, returning):
+    part = seller_parts(actor).filter(number=number).first()
+    if part is None:
+        raise Http404
+    order = Order.objects.select_for_update().get(pk=part.order_id)
+    line = part.lines.filter(pk=line_id, order=order).first()
+    if line is None:
+        raise Http404
+    return fulfill_locked_line(order, line, quantity, returning=returning)
+
+
+def fulfill_locked_line(order, line, quantity, *, returning):
     if order.state != Order.State.PAID or quantity < 1:
         return 'Действие доступно только для оплаченных заказов и положительного количества.'
     if returning:

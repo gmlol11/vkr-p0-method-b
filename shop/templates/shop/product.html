@@ -10,6 +10,7 @@
     <div class="product-meta"><span>Код: {{ product.sku }}</span>{% include 'shop/stock.html' %}</div>
     <h1>{{ product.name }}</h1>
     <p class="detail-description">{{ product.description|linebreaksbr }}</p>
+    <p class="caption">Продавец: {{ product.seller.name }}</p>
     <p class="detail-price money">{{ product.price }} ₽</p>
     {% if product.available %}
       <form class="buy-form" action="{% url 'cart_add' sku=product.sku %}" method="post">
