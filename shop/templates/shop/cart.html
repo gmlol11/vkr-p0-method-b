@@ -10,7 +10,7 @@
     <ul class="cart-list panel" aria-label="Товары в корзине">
       {% for row in rows %}<li class="cart-row">
         <a class="cart-image" href="{% url 'product' sku=row.product.sku %}" tabindex="-1" aria-hidden="true"><img src="{{ row.product.image.url }}" width="70" height="70" alt=""></a>
-        <div class="cart-text"><a href="{% url 'product' sku=row.product.sku %}">{{ row.product.name }}</a><span class="caption">{{ row.product.price }} ₽ за шт.</span>{% if row.shortage %}<span class="error-text">В наличии только {{ row.product.stock }} шт.</span>{% endif %}</div>
+        <div class="cart-text"><a href="{% url 'product' sku=row.product.sku %}">{{ row.product.name }}</a><span class="caption">{{ row.product.price }} ₽ за шт.</span><span class="{% if row.shortage %}error-text{% else %}caption{% endif %}">Доступно: {{ row.product.available }} шт.</span></div>
         <strong class="line-total money">{{ row.subtotal }} ₽</strong>
         <div class="cart-actions">
           <form class="quantity-form" action="{% url 'cart_set' sku=row.product.sku %}" method="post">

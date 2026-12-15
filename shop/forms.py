@@ -5,7 +5,7 @@ from django import forms
 from django.contrib.auth import authenticate
 from django.core.exceptions import ValidationError
 
-from .models import Product, normalize_email
+from .models import PaymentEvent, Product, normalize_email
 
 
 class StrictIntegerField(forms.IntegerField):
@@ -53,10 +53,23 @@ class CheckoutForm(forms.Form):
 
 
 class ProductAdminForm(forms.ModelForm):
-    stock = StrictIntegerField(label='Остаток', min_value=0, max_value=2_147_483_647)
+    stock = StrictIntegerField(label='Физическое наличие (H)', min_value=0, max_value=2_147_483_647)
     price = forms.DecimalField(label='Цена, ₽', localize=True, min_value=Decimal('0.01'), max_digits=12,
                                decimal_places=2, help_text='Например: 120,40 или 120.40.')
 
     class Meta:
         model = Product
         fields = ['sku', 'name', 'description', 'image', 'price', 'stock']
+
+    def clean_stock(self):
+        stock = self.cleaned_data['stock']
+        if stock < self.instance.reserved:
+            raise ValidationError(f'Физическое наличие не может быть меньше резерва ({self.instance.reserved}).')
+        return stock
+
+
+class PaymentEventForm(forms.Form):
+    event_id = forms.RegexField(label='ID уведомления', regex=r'\A[a-zA-Z0-9_.:-]+\Z', max_length=80,
+                                error_messages={'invalid': 'Используйте латинские буквы, цифры или знаки _ . : - .'})
+    outcome = forms.ChoiceField(label='Учебный исход', choices=PaymentEvent.Outcome.choices,
+                                initial=PaymentEvent.Outcome.SUCCESS)

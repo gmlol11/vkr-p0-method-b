@@ -6,9 +6,40 @@
 {% if order.failure %}<p class="notice error" role="status">{{ order.get_failure_display }}. Для следующей покупки оформите новый заказ.</p>{% endif %}
 <div class="split">
   <div class="stack">
-    <section class="panel section"><h2>Товары</h2><ul class="recap">
-      {% for line in order.lines.all %}<li><div><span class="caption unit">{{ line.sku }}</span>{{ line.name }} <span class="caption">× {{ line.quantity }}</span><span class="caption unit">{{ line.unit_price }} ₽ за шт.</span></div><strong class="money">{{ line.subtotal }} ₽</strong></li>{% endfor %}
-    </ul></section>
+    <section class="panel section"><h2>Товары</h2>
+      <p class="caption">Исполнение: <strong>{{ order.fulfillment }}</strong></p>
+      <ul class="recap fulfillment-list">
+        {% for line in order.lines.all %}<li>
+          <div class="line-overview">
+            <div><span class="caption unit">{{ line.sku }}</span>{{ line.name }} <span class="caption">× {{ line.quantity }}</span>
+              <span class="caption unit">{{ line.unit_price }} ₽ за шт.</span>
+              <span class="caption unit">Отгружено: {{ line.shipped }} из {{ line.quantity }} · Возвращено: {{ line.returned }}</span>
+            </div>
+            <strong class="money">{{ line.subtotal }} ₽</strong>
+          </div>
+          {% if user.is_staff and order.state == 'paid' %}
+            <div class="staff-line-actions">
+              {% if line.shipped < line.quantity %}
+                <form method="post" action="{% url 'ship' number=order.number line_id=line.pk %}">
+                  {% csrf_token %}
+                  <label for="ship-{{ line.pk }}">К отгрузке</label>
+                  <input id="ship-{{ line.pk }}" name="quantity" type="number" min="1" step="1" value="1" required>
+                  <button class="button secondary small" type="submit">Отгрузить</button>
+                </form>
+              {% endif %}
+              {% if line.returned < line.shipped %}
+                <form method="post" action="{% url 'return_line' number=order.number line_id=line.pk %}">
+                  {% csrf_token %}
+                  <label for="return-{{ line.pk }}">К возврату</label>
+                  <input id="return-{{ line.pk }}" name="quantity" type="number" min="1" step="1" value="1" required>
+                  <button class="button secondary small" type="submit">Принять возврат</button>
+                </form>
+              {% endif %}
+            </div>
+          {% endif %}
+        </li>{% endfor %}
+      </ul>
+    </section>
     <section class="panel section"><h2>Получатель</h2><dl class="contacts">
       {% if user.is_staff %}<div><dt>Покупатель</dt><dd>{{ order.owner.email }}</dd></div>{% endif %}
       <div><dt>Имя</dt><dd>{{ order.recipient }}</dd></div><div><dt>Телефон</dt><dd>{{ order.phone }}</dd></div><div><dt>Адрес</dt><dd>{{ order.address }}</dd></div>
@@ -17,7 +48,11 @@
   <aside class="panel summary">
     <h2>Оплата</h2>
     {% include 'shop/totals.html' with total=order.total %}
-    <p class="confirmed"><span>Подтверждено</span><strong class="money">{{ order.paid_amount }} ₽</strong></p>
+    <dl class="totals payment-totals">
+      <div><dt>Первоначально оплачено</dt><dd class="money">{{ order.paid_amount }} ₽</dd></div>
+      <div><dt>Возвращено</dt><dd class="money">{{ order.refunded_amount }} ₽</dd></div>
+      <div class="grand"><dt>Оплата после возвратов</dt><dd class="money">{{ order.net_paid }} ₽</dd></div>
+    </dl>
     {% if order.state == 'pending_payment' and not user.is_staff %}
       <form method="post" action="{% url 'pay' number=order.number %}" class="payment-form">
         {% csrf_token %}
@@ -26,6 +61,24 @@
         <select id="outcome" name="outcome"><option value="success" selected>Успех</option><option value="decline">Отказ</option></select>
         <button class="button" type="submit">Оплатить условно</button>
       </form>
+    {% endif %}
+    {% if order.state == 'pending_payment' %}
+      <form method="post" action="{% url 'cancel' number=order.number %}" class="payment-form">
+        {% csrf_token %}<button class="button secondary" type="submit">Отменить заказ</button>
+      </form>
+    {% endif %}
+    {% if user.is_staff %}
+      <form method="post" action="{% url 'payment_event' number=order.number %}" class="payment-form event-form">
+        {% csrf_token %}
+        <h3>Учебное уведомление</h3>
+        <p class="caption">Номер получателя — номер этого заказа. Для повтора укажите прежние ID и исход.</p>
+        {% include 'shop/fields.html' with form=event_form %}
+        <button class="button" type="submit">Доставить уведомление</button>
+      </form>
+      {% with events=order.payment_events.all %}{% if events %}
+        <h3 class="event-heading">Полученные уведомления</h3>
+        <ul class="event-list caption">{% for event in events %}<li><code>{{ event.pk }}</code> · {{ event.get_outcome_display }}</li>{% endfor %}</ul>
+      {% endif %}{% endwith %}
     {% endif %}
   </aside>
 </div>

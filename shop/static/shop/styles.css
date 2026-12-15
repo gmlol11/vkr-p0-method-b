@@ -126,13 +126,23 @@ label { display: block; font-size: .88rem; font-weight: 650; margin-bottom: 5px;
 .status { display: inline-block; padding: 4px 10px; border-radius: 15px; font-size: .8rem; font-weight: 650; }
 .status.pending_payment { color: #5d4514; background: #f7ebca; }
 .status.payment_failed { color: var(--rust); background: #fbede9; }
+.status.cancelled { color: #534e46; background: #efeee8; }
 .stack, .contacts { display: grid; gap: 12px; }
 .contacts dt { font-size: .83rem; color: var(--muted); }
 .contacts dd { overflow-wrap: anywhere; }
-.confirmed { border-top: 1px solid var(--line); padding-top: 12px; }
+.payment-totals { border-top: 1px solid var(--line); padding-top: 12px; }
 .payment-form { margin-top: 16px; display: grid; gap: 8px; }
 .payment-form label { margin: 0; }
+.fulfillment-list li { display: block; }
+.line-overview { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.staff-line-actions { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; }
+.staff-line-actions input { width: 72px; }
+.event-form { border-top: 1px solid var(--line); padding-top: 16px; }
+.event-form .field { margin: 0; }
+.event-heading { margin-top: 16px; }
+.event-list { padding-left: 18px; overflow-wrap: anywhere; }
 .history-list a { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; justify-items: start; gap: 8px 15px; padding: 14px; text-decoration: none; }
+.history-list a > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .history-list a:hover .order-number { text-decoration: underline; }
 @media (max-width: 900px) {
   .wrap { width: calc(100% - 40px); }

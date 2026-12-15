@@ -1,1 +1,1 @@
-{% if product.stock %}<span class="stock available">В наличии: {{ product.stock }}</span>{% else %}<span class="stock unavailable">Нет в наличии</span>{% endif %}
+{% if product.available %}<span class="stock available">Доступно: {{ product.available }}</span>{% else %}<span class="stock unavailable">Нет в наличии · 0</span>{% endif %}

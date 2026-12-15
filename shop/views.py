@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model, login as auth_login, logout as a
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -10,7 +11,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST, require_safe, require_http_methods
 
 from . import cart, services
-from .forms import AccountForm, CheckoutForm, LoginForm, QuantityForm
+from .forms import AccountForm, CheckoutForm, LoginForm, PaymentEventForm, QuantityForm
 from .models import Order, Product
 
 User = get_user_model()
@@ -50,8 +51,8 @@ def change_cart(request, sku, action):
         messages.error(request, 'Этой позиции больше нет в корзине.')
     else:
         new_quantity = form.cleaned_data['quantity'] + (contents.get(key, 0) if action == 'add' else 0)
-        if new_quantity > product.stock:
-            messages.error(request, f'Недостаточно товара «{product.name}». В наличии: {product.stock} шт.')
+        if new_quantity > product.available:
+            messages.error(request, f'Недостаточно товара «{product.name}». Доступно: {product.available} шт.')
         else:
             contents[key] = new_quantity
             cart.store(request.session, contents)
@@ -148,7 +149,7 @@ def history(request):
     response = buyer_access(request)
     if response:
         return response
-    orders = Order.objects.filter(owner=request.user)
+    orders = Order.objects.filter(owner=request.user).prefetch_related('lines')
     return render(request, 'shop/history.html', {'orders': orders})
 
 
@@ -161,17 +162,67 @@ def order_detail(request, number):
     if not request.user.is_staff:
         orders = orders.filter(owner=request.user)
     order = get_object_or_404(orders, number=number)
-    return render(request, 'shop/order.html', {'order': order})
+    return render(request, 'shop/order.html', {'order': order, 'event_form': PaymentEventForm()})
 
 
 @require_POST
 @never_cache
 def pay(request, number):
-    order, applied = services.pay_order(request.user, number, request.POST.get('outcome'))
-    if not applied:
-        messages.error(request, 'Этот заказ уже получил результат оплаты.' if order.state != Order.State.PENDING
-                       else 'Выберите учебный исход: успех или отказ.')
-    return redirect('order', number=order.number)
+    result = services.pay_order(request.user, number, request.POST.get('outcome'))
+    if result != 'applied':
+        messages.error(request, {'closed': 'Оплата этого заказа уже закрыта.',
+                                 'conflict': 'Конфликт идентификатора уведомления.',
+                                 'invalid': 'Выберите учебный исход: успех или отказ.'}[result])
+    return redirect('order', number=number)
+
+
+@require_POST
+@never_cache
+def cancel(request, number):
+    if services.cancel_order(request.user, number):
+        messages.success(request, 'Заказ отменён, резерв освобождён.')
+    else:
+        messages.error(request, 'Отменить можно только заказ, ожидающий оплаты.')
+    return redirect('order', number=number)
+
+
+@require_POST
+@never_cache
+def payment_event(request, number):
+    if not request.user.is_staff:
+        raise Http404
+    form = PaymentEventForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, 'Укажите корректный ID уведомления и учебный исход.')
+    else:
+        result = services.deliver_payment_event(request.user, number, **form.cleaned_data)
+        if result == 'conflict':
+            messages.error(request, 'Конфликт: у этого ID уже есть другой номер заказа или исход.')
+        else:
+            messages.success(request, {
+                'applied': 'Уведомление обработано.',
+                'repeat': 'Это уведомление уже получено. Изменений нет.',
+                'closed': 'Оплата уже закрыта. Финансовый результат не изменился.',
+            }[result])
+    return redirect('order', number=number)
+
+
+@require_POST
+@never_cache
+def fulfillment(request, number, line_id, returning):
+    if not request.user.is_staff:
+        raise Http404
+    form = QuantityForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, 'Количество должно быть положительным целым числом.')
+    else:
+        error = services.fulfill_order_line(request.user, number, line_id, form.cleaned_data['quantity'],
+                                            returning=returning)
+        if error:
+            messages.error(request, error)
+        else:
+            messages.success(request, 'Возврат принят.' if returning else 'Отгрузка сохранена.')
+    return redirect('order', number=number)
 
 
 def csrf_failure(request, reason=''):

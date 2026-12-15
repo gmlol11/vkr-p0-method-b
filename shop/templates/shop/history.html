@@ -6,7 +6,12 @@
 {% if orders %}
   <ul class="history-list panel">
     {% for order in orders %}<li><a href="{% url 'order' number=order.number %}">
-      <span><strong class="order-number">№ {{ order.number }}</strong><span class="caption unit">{{ order.created_at|date:'d.m.Y · H:i' }}</span></span>
+      <span>
+        <strong class="order-number">№ {{ order.number }}</strong>
+        <span class="caption unit">{{ order.created_at|date:'d.m.Y · H:i' }} · {{ order.fulfillment }}</span>
+        <span class="caption unit">Оплачено: {{ order.paid_amount }} ₽ · Возвращено: {{ order.refunded_amount }} ₽ · После возвратов: {{ order.net_paid }} ₽</span>
+        {% for line in order.lines.all %}<span class="caption unit">{{ line.name }} — отгружено {{ line.shipped }}/{{ line.quantity }}, возвращено {{ line.returned }}</span>{% endfor %}
+      </span>
       <span class="status {{ order.state }}">{{ order.get_state_display }}</span><strong class="money">{{ order.total }} ₽</strong>
     </a></li>{% endfor %}
   </ul>

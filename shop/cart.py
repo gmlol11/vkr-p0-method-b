@@ -23,7 +23,7 @@ class Row:
 
     @property
     def shortage(self):
-        return self.quantity > self.product.stock
+        return self.quantity > self.product.available
 
 
 def navigation(request):

@@ -11,10 +11,10 @@
     <h1>{{ product.name }}</h1>
     <p class="detail-description">{{ product.description|linebreaksbr }}</p>
     <p class="detail-price money">{{ product.price }} ₽</p>
-    {% if product.stock %}
+    {% if product.available %}
       <form class="buy-form" action="{% url 'cart_add' sku=product.sku %}" method="post">
         {% csrf_token %}
-        <label>Количество<input type="number" name="quantity" value="1" min="1" max="{{ product.stock|unlocalize }}" step="1" required></label>
+        <label>Количество<input type="number" name="quantity" value="1" min="1" max="{{ product.available|unlocalize }}" step="1" required></label>
         <button class="button" type="submit">Добавить в корзину</button>
       </form>
     {% else %}<p class="notice">Товар закончился. Добавить его в корзину пока нельзя.</p>{% endif %}
