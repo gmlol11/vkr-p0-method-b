@@ -52,12 +52,22 @@ class Product(models.Model):
     image = models.ImageField('изображение', upload_to='products/')
     price = models.DecimalField('цена, ₽', max_digits=12, decimal_places=2,
                                 validators=[MinValueValidator(Decimal('0.01'))])
-    stock = models.PositiveBigIntegerField('физическое наличие')
+    stock = models.PositiveBigIntegerField('физическое наличие W1')
     reserved = models.PositiveBigIntegerField('резерв', default=0, editable=False)
+    stock_w2 = models.PositiveBigIntegerField('физическое наличие W2', default=0)
+    reserved_w2 = models.PositiveBigIntegerField('резерв W2', default=0, editable=False)
+
+    @property
+    def available_w1(self):
+        return self.stock - self.reserved
+
+    @property
+    def available_w2(self):
+        return self.stock_w2 - self.reserved_w2
 
     @property
     def available_stock(self):
-        return self.stock - self.reserved
+        return self.available_w1 + self.available_w2
 
     class Meta:
         verbose_name = 'товар'
@@ -66,6 +76,7 @@ class Product(models.Model):
         constraints = [
             models.CheckConstraint(condition=models.Q(price__gt=0), name='product_price_positive'),
             models.CheckConstraint(condition=models.Q(reserved__lte=models.F('stock')), name='reserve_within_stock'),
+            models.CheckConstraint(condition=models.Q(reserved_w2__lte=models.F('stock_w2')), name='reserve_within_stock_w2'),
         ]
 
     def __str__(self):
@@ -75,6 +86,7 @@ class Product(models.Model):
 class Order(models.Model):
     class Status(models.TextChoices):
         PENDING = 'pending_payment', 'Ожидает оплаты'
+        PROCESSING = 'payment_processing', 'Ожидает подтверждения оплаты'
         PAID = 'paid', 'Оплачен'
         FAILED = 'payment_failed', 'Ошибка оплаты'
         CANCELLED = 'cancelled', 'Отменён'
@@ -134,6 +146,21 @@ class OrderLine(models.Model):
     quantity = models.PositiveIntegerField('количество')
     shipped = models.PositiveIntegerField('отгружено', default=0, editable=False)
     returned = models.PositiveIntegerField('возвращено', default=0, editable=False)
+    allocated_w2 = models.PositiveIntegerField('выделено W2', default=0, editable=False)
+    shipped_w2 = models.PositiveIntegerField('отгружено W2', default=0, editable=False)
+    returned_w2 = models.PositiveIntegerField('возвращено W2', default=0, editable=False)
+
+    @property
+    def allocated_w1(self):
+        return self.quantity - self.allocated_w2
+
+    @property
+    def shipped_w1(self):
+        return self.shipped - self.shipped_w2
+
+    @property
+    def returned_w1(self):
+        return self.returned - self.returned_w2
 
     @property
     def subtotal(self):
@@ -156,6 +183,13 @@ class OrderLine(models.Model):
             models.CheckConstraint(condition=models.Q(quantity__gt=0), name='line_quantity_positive'),
             models.CheckConstraint(condition=models.Q(shipped__lte=models.F('quantity'), returned__lte=models.F('shipped')),
                                    name='line_fulfillment_bounds'),
+            models.CheckConstraint(condition=models.Q(
+                allocated_w2__lte=models.F('quantity'), shipped_w2__lte=models.F('allocated_w2'),
+                returned_w2__lte=models.F('shipped_w2'), shipped__gte=models.F('shipped_w2'),
+                returned__gte=models.F('returned_w2'),
+                shipped__lte=models.F('quantity') - models.F('allocated_w2') + models.F('shipped_w2'),
+                returned__lte=models.F('shipped') - models.F('shipped_w2') + models.F('returned_w2'),
+            ), name='line_warehouse_bounds'),
         ]
 
     def __str__(self):
@@ -171,3 +205,9 @@ class PaymentEvent(models.Model):
     order = models.ForeignKey(Order, models.CASCADE, related_name='payment_events')
     outcome = models.CharField(max_length=7, choices=Outcome.choices)
     applied = models.BooleanField()
+    processed = models.BooleanField(default=True, db_index=True)
+
+
+class PaymentControl(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    paused = models.BooleanField(default=False)

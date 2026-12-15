@@ -4,13 +4,20 @@
 <div class="panel narrow">
     <p><a href="{% url 'admin:shop_order_changelist' %}">← К списку заказов</a></p>
     <h1>Учебное платёжное уведомление</h1>
-    <p>Реальные платежи не выполняются. Для повтора отправьте тот же UUID, номер заказа и исход.</p>
+    <p>Реальные платежи не выполняются. Первое допустимое событие ставится в очередь. Для повтора отправьте тот же UUID, номер заказа и исход.</p>
+    {% if allow_pause %}
+        <form method="post" action="{% url 'payment_pause' %}">
+            {% csrf_token %}
+            {% if paused %}<p>Обработка на паузе.</p><button class="button secondary" name="action" value="resume">Возобновить обработку</button>
+            {% else %}<p>Обработка не приостановлена.</p><button class="button secondary" name="action" value="pause">Приостановить обработку</button>{% endif %}
+        </form>
+    {% endif %}
     {% if result %}<p role="status" class="notice {% if result_code == 'conflict' or result_code == 'missing' %}error{% endif %}">{{ result }}</p>{% endif %}
     <form method="post" class="stack">
         {% csrf_token %}{{ form.as_p }}
         <button class="button">Доставить уведомление</button>
     </form>
-    {% if result_code == 'applied' or result_code == 'duplicate' or result_code == 'closed' %}
+    {% if result_code == 'queued' or result_code == 'duplicate' or result_code == 'closed' %}
         <p><a href="{% url 'order' form.cleaned_data.number %}">К заказу из уведомления</a></p>
     {% endif %}
 </div>

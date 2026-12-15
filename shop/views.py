@@ -1,16 +1,18 @@
 from functools import wraps
 from uuid import uuid4
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_safe, require_POST
 
 from .forms import MAX_QUANTITY, CheckoutForm, PaymentDeliveryForm, QuantityForm, RegisterForm
-from .models import Account, Order, PaymentEvent, Product
-from .services import CART_KEY, cancel_order, deliver_payment, fulfill_line, place_order, quote_cart
+from .models import Account, Order, PaymentControl, PaymentEvent, Product
+from .services import CART_KEY, cancel_order, deliver_payment, fulfill_line, place_order, quote_cart, set_payment_pause
 
 
 def buyer_required(view):
@@ -99,39 +101,47 @@ def register(request):
 def checkout(request):
     cart = request.session.get(CART_KEY, {})
     form = CheckoutForm(request.POST if request.method == 'POST' else None)
+    result = ''
     if request.method == 'POST' and form.is_valid():
-        order, quote, error = place_order(request.user, cart, request.POST.get('quote', ''), form.cleaned_data)
+        order, quote, result = place_order(request.user, cart, request.POST.get('quote', ''), form.cleaned_data)
         if order:
             request.session.pop(CART_KEY, None)
             return redirect('order', number=order.number)
-        form.add_error(None, error)
+        form.add_error(None, {
+            'insufficient_stock': 'Недостаточно товара для оформления. Корзина сохранена.',
+            'empty_cart': 'Корзина пуста.',
+            'quote_changed': 'Цены или состав корзины изменились. Проверьте новый итог и подтвердите ещё раз.',
+        }[result])
     else:
         quote = quote_cart(cart)
-    return render(request, 'shop/checkout.html', {'quote': quote, 'token': quote.sign(request.user), 'form': form})
+    return render(request, 'shop/checkout.html', {'quote': quote, 'token': quote.sign(request.user), 'form': form, 'result': result})
 
 
 @buyer_required
 @require_safe
 def history(request):
     orders = Order.objects.filter(buyer=request.user).prefetch_related('lines')
-    return render(request, 'shop/history.html', {'orders': orders})
+    orders = list(orders)
+    return render(request, 'shop/history.html', {
+        'orders': orders, 'processing': any(order.status == Order.Status.PROCESSING for order in orders),
+    })
 
 
 @login_required
 @require_safe
 def order_detail(request, number):
-    orders = Order.objects.prefetch_related('lines')
+    orders = Order.objects.prefetch_related('lines__product') if request.user.is_staff else Order.objects.prefetch_related('lines')
     if not request.user.is_staff:
         orders = orders.filter(buyer=request.user)
     order = get_object_or_404(orders, number=number)
-    event = order.payment_events.filter(applied=True).first() if request.user.is_staff else None
+    event = order.payment_events.filter(Q(applied=True) | Q(processed=False)).first() if request.user.is_staff else None
     return render(request, 'shop/order.html', {'order': order, 'event': event})
 
 
 @buyer_required
 @require_POST
 def pay(request, number):
-    if deliver_payment(number, request.POST.get('outcome', 'success'), uuid4(), buyer=request.user) != 'applied':
+    if deliver_payment(number, request.POST.get('outcome', 'success'), uuid4(), buyer=request.user) != 'queued':
         messages.error(request, 'Оплата недоступна: заказ уже обработан или выбран неверный исход.')
     return redirect('order', number=number)
 
@@ -172,7 +182,7 @@ def payment_simulator(request):
             'outcome': request.GET.get('outcome', PaymentEvent.Outcome.SUCCESS),
         })
     descriptions = {
-        'applied': 'Событие применено. Результат оплаты сохранён в заказе.',
+        'queued': 'Событие принято в обработку. Заказ ожидает подтверждения.',
         'duplicate': 'Повтор события: состояние заказа и остатки не изменены.',
         'conflict': 'Конфликт: этот идентификатор уже связан с другим заказом или исходом.',
         'closed': 'Оплата уже закрыта. Событие принято без изменения заказа и остатков.',
@@ -180,4 +190,17 @@ def payment_simulator(request):
     }
     return render(request, 'shop/payment_simulator.html', {
         'form': form, 'result': descriptions.get(result), 'result_code': result,
+        'allow_pause': settings.P2_ALLOW_PAYMENT_PAUSE,
+        'paused': PaymentControl.objects.filter(pk=1, paused=True).exists(),
     })
+
+
+@staff_required
+@require_POST
+def payment_pause(request):
+    if not settings.P2_ALLOW_PAYMENT_PAUSE:
+        return HttpResponseForbidden('Управление паузой недоступно вне изолированного режима.')
+    action = request.POST.get('action')
+    if action in ('pause', 'resume'):
+        set_payment_pause(action == 'pause')
+    return redirect('payment_simulator')

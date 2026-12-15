@@ -1,5 +1,6 @@
 {% extends 'shop/base.html' %}
 {% block title %}Заказ {{ order.number }}{% endblock %}
+{% block head %}{% if order.status == 'payment_processing' %}<meta http-equiv="refresh" content="1">{% endif %}{% endblock %}
 {% block content %}
 {% if user.is_staff %}<p><a href="{% url 'admin:shop_order_changelist' %}">← К списку заказов</a></p>
 {% else %}<p><a href="{% url 'history' %}">← Мои заказы</a></p>{% endif %}
@@ -15,6 +16,10 @@
                 <div>
                     <span>{{ line.name }} × {{ line.quantity }}</span>
                     <small>{{ line.sku }} · {{ line.price|floatformat:2 }} ₽ за шт.</small>
+                    {% if user.is_staff %}
+                        <small>W1: выделено {{ line.allocated_w1 }}, отгружено {{ line.shipped_w1 }}, возвращено {{ line.returned_w1 }}. Сейчас: наличие {{ line.product.stock }}, резерв {{ line.product.reserved }}, доступно {{ line.product.available_w1 }}.</small>
+                        <small>W2: выделено {{ line.allocated_w2 }}, отгружено {{ line.shipped_w2 }}, возвращено {{ line.returned_w2 }}. Сейчас: наличие {{ line.product.stock_w2 }}, резерв {{ line.product.reserved_w2 }}, доступно {{ line.product.available_w2 }}.</small>
+                    {% endif %}
                     {% if order.status == 'paid' %}
                         <small>Отгружено {{ line.shipped }} из {{ line.quantity }} · Возвращено {{ line.returned }}</small>
                         {% if user.is_staff %}{% include 'shop/fulfillment_actions.html' %}{% endif %}
@@ -30,7 +35,7 @@
     </section>
     <aside class="panel summary">
         <h2>Оплата</h2>
-        <p><span class="pill {% if order.status != 'paid' %}neutral{% endif %}">{{ order.get_status_display }}</span></p>
+        <p><span data-payment-status="{{ order.status }}" class="pill {% if order.status != 'paid' %}neutral{% endif %}">{{ order.get_status_display }}</span></p>
         {% if order.failure %}<p class="notice error">{{ order.get_failure_display }}.</p>{% endif %}
         {% if order.cancellation_reason %}<p>{{ order.get_cancellation_reason_display }}.</p>{% endif %}
         <p class="muted">Доставка: 0,00 ₽</p>
@@ -44,7 +49,7 @@
             <p class="muted">Учебная оплата: реальные деньги не списываются.</p>
             <label for="outcome">Исход учебной оплаты</label>
             <select name="outcome" id="outcome"><option value="success" selected>Успех</option><option value="decline">Отказ</option></select>
-            <button class="button">Выполнить учебную оплату</button>
+            <button class="button">Подать заявку на учебную оплату</button>
         </form>
         {% endif %}
         {% if order.status == 'pending_payment' %}
@@ -53,7 +58,7 @@
         </form>
         {% endif %}
         {% if user.is_staff %}
-            {% if event %}<p>Применённое событие: <code>{{ event.pk }}</code> · {{ event.get_outcome_display }}</p>{% endif %}
+            {% if event %}<p>Платёжное событие: <code>{{ event.pk }}</code> · {{ event.get_outcome_display }}</p>{% endif %}
             <a href="{% url 'payment_simulator' %}?number={{ order.number }}{% if event %}&amp;event_id={{ event.pk }}&amp;outcome={{ event.outcome }}{% endif %}">Открыть учебный имитатор</a>
         {% endif %}
     </aside>

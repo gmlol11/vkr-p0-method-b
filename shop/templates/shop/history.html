@@ -1,5 +1,6 @@
 {% extends 'shop/base.html' %}
 {% block title %}Мои заказы{% endblock %}
+{% block head %}{% if processing %}<meta http-equiv="refresh" content="1">{% endif %}{% endblock %}
 {% block content %}
 <h1>Мои заказы</h1>
 <div class="history">

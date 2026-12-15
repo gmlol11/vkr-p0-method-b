@@ -2,7 +2,7 @@
 {% block title %}Оформление заказа{% endblock %}
 {% block content %}
 <p><a href="{% url 'cart' %}">← К корзине</a></p>
-<h1>Оформление заказа</h1>
+<h1 data-checkout-result="{{ result }}">Оформление заказа</h1>
 <div class="split">
     <section class="panel">
         <h2>Контакты получателя</h2>

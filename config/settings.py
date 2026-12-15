@@ -4,6 +4,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-p0-local-development-only')
 DEBUG = os.environ.get('DJANGO_DEBUG', '0') == '1'
+P2_ALLOW_PAYMENT_PAUSE = os.environ.get('P2_ALLOW_PAYMENT_PAUSE', '0') == '1'
 ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1,[::1]').split(',')
 
 INSTALLED_APPS = [

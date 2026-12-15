@@ -10,7 +10,8 @@ admin.site.site_header = 'Бумага — управление магазино
 
 
 class ProductAdminForm(forms.ModelForm):
-    stock = WholeNumberField(label='Физическое наличие', min_value=0, max_value=MAX_QUANTITY)
+    stock = WholeNumberField(label='Физическое наличие W1', min_value=0, max_value=MAX_QUANTITY)
+    stock_w2 = WholeNumberField(label='Физическое наличие W2', min_value=0, max_value=MAX_QUANTITY)
 
     class Meta:
         model = Product
@@ -23,16 +24,24 @@ class ProductAdminForm(forms.ModelForm):
             raise forms.ValidationError(f'Наличие не может быть ниже действующего резерва ({self.instance.reserved}).')
         return stock
 
+    def clean_stock_w2(self):
+        stock = self.cleaned_data['stock_w2']
+        if stock < self.instance.reserved_w2:
+            raise forms.ValidationError(f'Наличие W2 не может быть ниже действующего резерва ({self.instance.reserved_w2}).')
+        return stock
+
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
     form = ProductAdminForm
-    fields = ('sku', 'name', 'description', 'image', 'price', 'stock', 'reserved', 'available')
-    list_display = ('sku', 'name', 'price', 'stock', 'reserved', 'available')
+    fields = ('sku', 'name', 'description', 'image', 'price',
+              ('stock', 'reserve_w1', 'available_w1'), ('stock_w2', 'reserved_w2', 'available_w2'))
+    list_display = ('sku', 'name', 'price', 'stock', 'reserve_w1', 'available_w1', 'stock_w2', 'reserved_w2', 'available_w2')
     search_fields = ('sku', 'name')
 
     def get_readonly_fields(self, request, obj=None):
-        return ('sku', 'reserved', 'available') if obj else ('reserved', 'available')
+        fields = ('reserve_w1', 'available_w1', 'reserved_w2', 'available_w2')
+        return ('sku', *fields) if obj else fields
 
     def get_queryset(self, request):
         products = super().get_queryset(request)
@@ -40,9 +49,17 @@ class ProductAdmin(admin.ModelAdmin):
             products = products.select_for_update()
         return products
 
-    @admin.display(description='Доступно к покупке')
-    def available(self, obj):
-        return obj.available_stock if obj else 0
+    @admin.display(description='Резерв W1')
+    def reserve_w1(self, obj):
+        return obj.reserved if obj else 0
+
+    @admin.display(description='Доступно W1')
+    def available_w1(self, obj):
+        return obj.available_w1 if obj and obj.stock is not None else 0
+
+    @admin.display(description='Доступно W2')
+    def available_w2(self, obj):
+        return obj.available_w2 if obj else 0
 
     def has_delete_permission(self, request, obj=None):
         return False

@@ -22,4 +22,5 @@ urlpatterns = [
     path('orders/<uuid:number>/lines/<int:line_id>/ship/', views.fulfillment, {'action': 'ship'}, name='ship'),
     path('orders/<uuid:number>/lines/<int:line_id>/return/', views.fulfillment, {'action': 'return'}, name='return_line'),
     path('staff/payment-simulator/', views.payment_simulator, name='payment_simulator'),
+    path('staff/payment-simulator/pause/', views.payment_pause, name='payment_pause'),
 ]
