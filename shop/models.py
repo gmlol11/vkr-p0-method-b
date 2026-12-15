@@ -6,6 +6,8 @@ from django.contrib.auth.models import AbstractUser
 from django.core.validators import MinValueValidator
 from django.db import models
 
+from .settlements import calculate_settlement
+
 
 def normalize_email(email):
     return email.strip().casefold()
@@ -40,13 +42,38 @@ class Account(AbstractUser):
     REQUIRED_FIELDS = []
     objects = AccountManager()
 
+    @property
+    def is_seller(self):
+        return hasattr(self, 'seller_profile')
+
     def save(self, *args, **kwargs):
         self.email = normalize_email(self.email)
         super().save(*args, **kwargs)
 
 
+def commission_rate_field():
+    return models.DecimalField('ставка комиссии, %', max_digits=5, decimal_places=2)
+
+
+class Seller(models.Model):
+    code = models.SlugField('код', unique=True)
+    name = models.CharField('название', max_length=200)
+    rate = commission_rate_field()
+    account = models.OneToOneField(Account, models.SET_NULL, null=True, blank=True, related_name='seller_profile')
+
+    class Meta:
+        verbose_name = 'продавец'
+        verbose_name_plural = 'продавцы'
+        ordering = ['code']
+        constraints = [models.CheckConstraint(condition=models.Q(rate__gte=0, rate__lte=100), name='seller_rate_bounds')]
+
+    def __str__(self):
+        return f'{self.code} — {self.name}'
+
+
 class Product(models.Model):
     sku = models.SlugField('код', unique=True)
+    seller = models.ForeignKey(Seller, models.PROTECT, verbose_name='продавец')
     name = models.CharField('название', max_length=200)
     description = models.TextField('описание')
     image = models.ImageField('изображение', upload_to='products/')
@@ -137,8 +164,28 @@ class Order(models.Model):
         return str(self.number)
 
 
+class OrderPart(models.Model):
+    number = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    order = models.ForeignKey(Order, models.CASCADE, related_name='parts')
+    seller = models.ForeignKey(Seller, models.PROTECT)
+    seller_name = models.CharField(max_length=200)
+    rate = commission_rate_field()
+
+    @property
+    def settlement(self):
+        return calculate_settlement(paid=self.order.status == Order.Status.PAID, rate=self.rate, lines=self.lines.all())
+
+    class Meta:
+        ordering = ['pk']
+        constraints = [
+            models.UniqueConstraint(fields=['order', 'seller'], name='unique_seller_per_order'),
+            models.CheckConstraint(condition=models.Q(rate__gte=0, rate__lte=100), name='order_part_rate_bounds'),
+        ]
+
+
 class OrderLine(models.Model):
     order = models.ForeignKey(Order, models.CASCADE, related_name='lines')
+    part = models.ForeignKey(OrderPart, models.CASCADE, related_name='lines')
     product = models.ForeignKey(Product, models.PROTECT)
     sku = models.CharField('код', max_length=50)
     name = models.CharField('название', max_length=200)

@@ -1,0 +1,15 @@
+{% extends 'shop/base.html' %}
+{% block title %}Кабинет продавца{% endblock %}
+{% block content %}
+<h1>Кабинет продавца</h1>
+<div class="history">
+    {% for part in parts %}
+    <article class="panel">
+        <h2><a href="{% url 'seller_part' part.number %}">Часть № {{ part.number }}</a></h2>
+        <p><span class="pill neutral">{{ part.order.get_status_display }}</span></p>
+        <ul class="receipt">{% for line in part.lines.all %}<li>{{ line.name }} × {{ line.quantity }}</li>{% endfor %}</ul>
+        {% include 'shop/settlement.html' %}
+    </article>
+    {% empty %}<div class="panel"><p>У вас ещё нет частей заказов.</p></div>{% endfor %}
+</div>
+{% endblock %}

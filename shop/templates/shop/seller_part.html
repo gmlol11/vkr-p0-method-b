@@ -1,0 +1,31 @@
+{% extends 'shop/base.html' %}
+{% block title %}Часть заказа{% endblock %}
+{% block head %}{% if part.order.status == 'payment_processing' %}<meta http-equiv="refresh" content="1">{% endif %}{% endblock %}
+{% block content %}
+<p><a href="{% url 'seller_dashboard' %}">← Кабинет продавца</a></p>
+<h1>Часть заказа</h1>
+<p class="muted">№ {{ part.number }} · {{ part.seller_name }}</p>
+<div class="split">
+    <section class="panel">
+        <h2>Позиции</h2>
+        <p><span class="pill neutral">{{ part.order.get_status_display }}</span></p>
+        <ul class="receipt">
+            {% for line in part.lines.all %}
+            <li><div>
+                <span>{{ line.name }} × {{ line.quantity }}</span>
+                <small>{{ line.sku }} · {{ line.price|floatformat:2 }} ₽ за шт.</small>
+                <small>Отгружено {{ line.shipped }} из {{ line.quantity }} · Возвращено {{ line.returned }}</small>
+                <small>W1: выделено {{ line.allocated_w1 }}, отгружено {{ line.shipped_w1 }}, возвращено {{ line.returned_w1 }}.</small>
+                <small>W2: выделено {{ line.allocated_w2 }}, отгружено {{ line.shipped_w2 }}, возвращено {{ line.returned_w2 }}.</small>
+                {% if part.order.status == 'paid' %}{% include 'shop/fulfillment_actions.html' with seller_mode=True %}{% endif %}
+            </div></li>
+            {% endfor %}
+        </ul>
+    </section>
+    <aside class="panel summary">
+        <h2>Расчёт по части</h2>
+        {% include 'shop/settlement.html' %}
+        <p class="muted">Учебный расчёт. Реальных перечислений нет.</p>
+    </aside>
+</div>
+{% endblock %}

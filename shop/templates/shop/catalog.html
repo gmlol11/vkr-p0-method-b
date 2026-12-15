@@ -13,6 +13,7 @@
         <div class="tile-body">
             <span class="eyebrow">{{ product.sku }}</span>
             <h3><a href="{% url 'product' product.sku %}">{{ product.name }}</a></h3>
+            <p class="muted">Продавец: {{ product.seller.name }}</p>
             <p class="muted description">{{ product.description }}</p>
             <div class="tile-meta">
                 <strong class="price">{{ product.price|floatformat:2 }} ₽</strong>

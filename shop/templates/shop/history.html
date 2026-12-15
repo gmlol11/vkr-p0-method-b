@@ -11,7 +11,7 @@
             <h2><a href="{% url 'order' order.number %}">Заказ № {{ order.number }}</a></h2>
             {% if order.status == 'paid' %}
                 <p>{{ order.fulfillment }}</p>
-                <ul class="receipt">{% for line in order.lines.all %}<li>{{ line.name }}: отгружено {{ line.shipped }} из {{ line.quantity }}, возвращено {{ line.returned }}</li>{% endfor %}</ul>
+                <ul class="receipt">{% for line in order.lines.all %}<li>{{ line.name }} · {{ line.part.seller_name }}: отгружено {{ line.shipped }} из {{ line.quantity }}, возвращено {{ line.returned }}</li>{% endfor %}</ul>
             {% endif %}
         </div>
         <div>

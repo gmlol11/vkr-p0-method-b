@@ -17,7 +17,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.urls import reverse
 
-from shop.models import Account, Order, Product
+from shop.models import Account, Order, Product, Seller
 
 GROUPS = [('P2-WARM', 2)] + [(f'P2-R{index:02}', 8) for index in range(1, 11)]
 CONTACTS = {'recipient': 'Анна Тестовая', 'phone': '+79990000001', 'address': 'Тестоград, Тестовая улица, дом 1'}
@@ -128,8 +128,9 @@ def create_fixture():
             raise CommandError('Сначала загрузите учебный F0 в отдельную базу.')
         if Product.objects.filter(sku__in=accounts).exists() or Account.objects.filter(email__in=emails).exists():
             raise CommandError('Нагрузочные данные уже существуют. Для нового измерения сбросьте отдельную копию F0.')
+        seller = Seller.objects.get(code='V1')
         Product.objects.bulk_create([
-            Product(sku=sku, name=sku, description='Товар для замера P2', image=image, price=Decimal('100.00'), stock=0, stock_w2=1)
+            Product(sku=sku, seller=seller, name=sku, description='Товар для замера P2', image=image, price=Decimal('100.00'), stock=0, stock_w2=1)
             for sku in accounts
         ])
         Account.objects.bulk_create([Account(email=email, password=encoded) for email in emails])

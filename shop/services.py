@@ -5,7 +5,7 @@ from django.core import signing
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 
-from .models import Order, OrderLine, PaymentControl, PaymentEvent, Product
+from .models import Order, OrderLine, OrderPart, PaymentControl, PaymentEvent, Product, Seller
 
 CART_KEY = 'cart'
 QUOTE_SALT = 'p0.checkout.v1'
@@ -52,6 +52,8 @@ def quote_cart(cart, *, lock=False):
     products = Product.objects.filter(sku__in=cart).order_by('pk')
     if lock:
         products = products.select_for_update()
+    else:
+        products = products.select_related('seller')
     by_sku = {product.sku: product for product in products}
     return Quote([CartLine(sku, cart[sku], by_sku.get(sku)) for sku in sorted(cart)])
 
@@ -68,6 +70,11 @@ def place_order(buyer, cart, token, contacts):
     if displayed != quote.payload(buyer):
         return None, quote, 'quote_changed'
     order = Order.objects.create(buyer=buyer, total=quote.total, **contacts)
+    sellers = Seller.objects.filter(pk__in={line.product.seller_id for line in quote.lines})
+    parts = OrderPart.objects.bulk_create([
+        OrderPart(order=order, seller=seller, seller_name=seller.name, rate=seller.rate) for seller in sellers
+    ])
+    parts_by_seller = {part.seller_id: part for part in parts}
     products = []
     order_lines = []
     for line in quote.lines:
@@ -75,7 +82,7 @@ def place_order(buyer, cart, token, contacts):
         from_w1, from_w2 = split_quantity(line.quantity, product.available_w1)
         product.reserved += from_w1
         product.reserved_w2 += from_w2
-        order_lines.append(OrderLine(order=order, product=product, sku=line.sku, name=product.name,
+        order_lines.append(OrderLine(order=order, part=parts_by_seller[product.seller_id], product=product, sku=line.sku, name=product.name,
                                      price=product.price, quantity=line.quantity, allocated_w2=from_w2))
         products.append(product)
     OrderLine.objects.bulk_create(order_lines)
@@ -185,9 +192,15 @@ def cancel_order(actor, number):
 
 
 @transaction.atomic
-def fulfill_line(number, line_id, quantity, action):
-    order = get_object_or_404(Order.objects.select_for_update(), number=number)
-    line = get_object_or_404(order.lines, pk=line_id)
+def fulfill_line(number, line_id, quantity, action, *, part=None):
+    orders = Order.objects.select_for_update()
+    if part is None:
+        order = get_object_or_404(orders, number=number)
+        lines = order.lines.all()
+    else:
+        order = get_object_or_404(orders, pk=part.order_id)
+        lines = order.lines.filter(part=part)
+    line = get_object_or_404(lines, pk=line_id)
     if order.status != Order.Status.PAID or quantity < 1:
         return False
     if action == 'ship' and quantity <= line.remaining_to_ship:

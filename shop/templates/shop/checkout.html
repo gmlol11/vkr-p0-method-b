@@ -18,7 +18,7 @@
         <h2>Ваш заказ</h2>
         <ul class="receipt">
         {% for line in quote.lines %}
-            <li><span>{% if line.product %}{{ line.product.name }}{% else %}{{ line.sku }}{% endif %} × {{ line.quantity }}<small>{% if line.product %}{{ line.product.price|floatformat:2 }} ₽ за шт.{% endif %}{% if not line.available %} · недостаточно товара{% endif %}</small></span><strong>{{ line.subtotal|floatformat:2 }} ₽</strong></li>
+            <li><span>{% if line.product %}{{ line.product.name }}{% else %}{{ line.sku }}{% endif %} × {{ line.quantity }}<small>{% if line.product %}Продавец: {{ line.product.seller.name }} · {{ line.product.price|floatformat:2 }} ₽ за шт.{% endif %}{% if not line.available %} · недостаточно товара{% endif %}</small></span><strong>{{ line.subtotal|floatformat:2 }} ₽</strong></li>
         {% empty %}<li>Нет позиций.</li>{% endfor %}
         </ul>
         <p class="muted">Доставка: 0,00 ₽</p>

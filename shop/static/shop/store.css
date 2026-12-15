@@ -84,6 +84,9 @@ input.qty { width: 92px; }
 .receipt small { display: block; color: var(--muted); }
 .receipt strong { text-align: right; }
 .receipt .controls { margin-top: 8px; }
+.order-part + .order-part { border-top: 1px solid var(--line); padding-top: 18px; }
+.settlement { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; max-width: 420px; }
+.settlement dd { text-align: right; margin: 0; }
 .history { display: grid; gap: 12px; }
 .history-item { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
 .history-item p:last-child { margin-bottom: 0; }

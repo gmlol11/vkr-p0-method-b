@@ -1,10 +1,12 @@
+from decimal import Decimal
+
 from django import forms
 from django.contrib import admin
 from django.urls import reverse
 from django.utils.html import format_html
 
 from .forms import MAX_QUANTITY, WholeNumberField
-from .models import Order, OrderLine, Product
+from .models import Order, OrderLine, Product, Seller
 
 admin.site.site_header = 'Бумага — управление магазином'
 
@@ -34,9 +36,10 @@ class ProductAdminForm(forms.ModelForm):
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
     form = ProductAdminForm
-    fields = ('sku', 'name', 'description', 'image', 'price',
+    fields = ('sku', 'seller', 'name', 'description', 'image', 'price',
               ('stock', 'reserve_w1', 'available_w1'), ('stock_w2', 'reserved_w2', 'available_w2'))
-    list_display = ('sku', 'name', 'price', 'stock', 'reserve_w1', 'available_w1', 'stock_w2', 'reserved_w2', 'available_w2')
+    list_display = ('sku', 'name', 'seller', 'price', 'stock', 'reserve_w1', 'available_w1', 'stock_w2', 'reserved_w2', 'available_w2')
+    list_select_related = ('seller',)
     search_fields = ('sku', 'name')
 
     def get_readonly_fields(self, request, obj=None):
@@ -60,6 +63,29 @@ class ProductAdmin(admin.ModelAdmin):
     @admin.display(description='Доступно W2')
     def available_w2(self, obj):
         return obj.available_w2 if obj else 0
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+class SellerAdminForm(forms.ModelForm):
+    rate = forms.DecimalField(label='Ставка комиссии, %', min_value=Decimal('0'), max_value=Decimal('100'),
+                              max_digits=5, decimal_places=2, localize=True)
+
+    class Meta:
+        model = Seller
+        fields = ('rate',)
+
+
+@admin.register(Seller)
+class SellerAdmin(admin.ModelAdmin):
+    form = SellerAdminForm
+    fields = ('code', 'name', 'rate')
+    readonly_fields = ('code', 'name')
+    list_display = ('code', 'name', 'rate')
+
+    def has_add_permission(self, request):
+        return False
 
     def has_delete_permission(self, request, obj=None):
         return False

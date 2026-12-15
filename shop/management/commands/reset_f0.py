@@ -8,7 +8,8 @@ from django.contrib.sessions.models import Session
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from shop.models import Account, Order, PaymentControl, Product
+from shop.demo_sellers import install_demo_sellers
+from shop.models import Account, Order, PaymentControl, Product, Seller
 
 
 class Command(BaseCommand):
@@ -18,6 +19,8 @@ class Command(BaseCommand):
         parser.add_argument('--confirm', action='store_true', help='Подтвердить удаление текущих данных.')
         parser.add_argument('--layout', choices=['single', 'split'], default='single',
                             help='single: F0 только на W1; split: двухскладской набор P2.')
+        parser.add_argument('--sellers', choices=['single', 'mixed'], default='single',
+                            help='single: все товары V1; mixed: P-B и P-D у V2.')
 
     def handle(self, *args, **options):
         if not options['confirm']:
@@ -46,10 +49,16 @@ class Command(BaseCommand):
             Order.objects.all().delete()
             PaymentControl.objects.all().delete()
             Product.objects.all().delete()
+            Seller.objects.all().delete()
             Account.objects.all().delete()
+            sellers = install_demo_sellers()
+            for _, _, product in products:
+                use_v2 = options['sellers'] == 'mixed' and product.sku in ('P-B', 'P-D')
+                product.seller = sellers['V2' if use_v2 else 'V1']
             Product.objects.bulk_create([product for _, _, product in products])
             for row in fixture['users']:
                 create = Account.objects.create_superuser if row['role'] == 'admin' else Account.objects.create_user
                 create(email=row['email'], password=row['password'])
         layout = options['layout']
-        self.stdout.write(self.style.SUCCESS(f'F0 ({layout}) загружен: товары и аккаунты восстановлены, заказы и сессии очищены.'))
+        seller_layout = options['sellers']
+        self.stdout.write(self.style.SUCCESS(f'F0 ({layout}, {seller_layout}) загружен: товары и аккаунты восстановлены, заказы и сессии очищены.'))

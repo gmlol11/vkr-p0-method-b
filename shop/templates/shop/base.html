@@ -17,6 +17,7 @@
             <a href="{% url 'cart' %}">Корзина</a>
             {% if user.is_authenticated %}
                 {% if user.is_staff %}<a href="{% url 'admin:index' %}">Админка</a>
+                {% elif user.is_seller %}<a href="{% url 'seller_dashboard' %}">Кабинет продавца</a>
                 {% else %}<a href="{% url 'history' %}">Мои заказы</a>{% endif %}
                 <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="nav-button">Выйти</button></form>
             {% else %}

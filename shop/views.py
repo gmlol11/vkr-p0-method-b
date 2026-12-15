@@ -4,22 +4,34 @@ from uuid import uuid4
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import LoginView
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_safe, require_POST
 
-from .forms import MAX_QUANTITY, CheckoutForm, PaymentDeliveryForm, QuantityForm, RegisterForm
-from .models import Account, Order, PaymentControl, PaymentEvent, Product
+from .forms import MAX_QUANTITY, CheckoutForm, LoginForm, PaymentDeliveryForm, QuantityForm, RegisterForm
+from .models import Account, Order, OrderPart, PaymentControl, PaymentEvent, Product
 from .services import CART_KEY, cancel_order, deliver_payment, fulfill_line, place_order, quote_cart, set_payment_pause
+
+
+class StoreLoginView(LoginView):
+    template_name = 'shop/login.html'
+    authentication_form = LoginForm
+
+    def get_default_redirect_url(self):
+        if self.request.user.is_seller:
+            return reverse('seller_dashboard')
+        return super().get_default_redirect_url()
 
 
 def buyer_required(view):
     @login_required
     @wraps(view)
     def wrapped(request, *args, **kwargs):
-        if request.user.is_staff:
+        if request.user.is_staff or request.user.is_seller:
             return HttpResponseForbidden('Это действие доступно только покупателю.')
         return view(request, *args, **kwargs)
     return wrapped
@@ -35,14 +47,25 @@ def staff_required(view):
     return wrapped
 
 
+def seller_required(view):
+    @login_required
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if not request.user.is_seller:
+            return HttpResponseForbidden('Это действие доступно только продавцу.')
+        return view(request, *args, **kwargs)
+    return wrapped
+
+
 @require_safe
 def catalog(request):
-    return render(request, 'shop/catalog.html', {'products': Product.objects.all()})
+    return render(request, 'shop/catalog.html', {'products': Product.objects.select_related('seller')})
 
 
 @require_safe
 def product_detail(request, sku):
-    return render(request, 'shop/product.html', {'product': get_object_or_404(Product, sku=sku)})
+    product = get_object_or_404(Product.objects.select_related('seller'), sku=sku)
+    return render(request, 'shop/product.html', {'product': product})
 
 
 @require_safe
@@ -120,7 +143,7 @@ def checkout(request):
 @buyer_required
 @require_safe
 def history(request):
-    orders = Order.objects.filter(buyer=request.user).prefetch_related('lines')
+    orders = Order.objects.filter(buyer=request.user).prefetch_related('lines__part')
     orders = list(orders)
     return render(request, 'shop/history.html', {
         'orders': orders, 'processing': any(order.status == Order.Status.PROCESSING for order in orders),
@@ -130,8 +153,10 @@ def history(request):
 @login_required
 @require_safe
 def order_detail(request, number):
-    orders = Order.objects.prefetch_related('lines__product') if request.user.is_staff else Order.objects.prefetch_related('lines')
+    orders = Order.objects.prefetch_related('parts__lines__product' if request.user.is_staff else 'parts__lines', 'lines')
     if not request.user.is_staff:
+        if request.user.is_seller:
+            return HttpResponseForbidden('Полный заказ недоступен продавцу. Используйте кабинет.')
         orders = orders.filter(buyer=request.user)
     order = get_object_or_404(orders, number=number)
     event = order.payment_events.filter(Q(applied=True) | Q(processed=False)).first() if request.user.is_staff else None
@@ -149,6 +174,8 @@ def pay(request, number):
 @login_required
 @require_POST
 def cancel(request, number):
+    if request.user.is_seller and not request.user.is_staff:
+        return HttpResponseForbidden('Продавец не может отменить покупку.')
     if cancel_order(request.user, number):
         messages.success(request, 'Заказ отменён, резерв освобождён.')
     else:
@@ -165,6 +192,38 @@ def fulfillment(request, number, line_id, action):
     else:
         messages.error(request, 'Действие недоступно: проверьте состояние оплаты и количество по позиции.')
     return redirect('order', number=number)
+
+
+def seller_parts(actor):
+    return OrderPart.objects.filter(seller__account=actor)
+
+
+@seller_required
+@require_safe
+def seller_dashboard(request):
+    parts = seller_parts(request.user).select_related('order').prefetch_related('lines').order_by('-pk')
+    return render(request, 'shop/seller_dashboard.html', {'parts': parts})
+
+
+@seller_required
+@require_safe
+def seller_part(request, part_number):
+    query = seller_parts(request.user).select_related('order').prefetch_related('lines')
+    part = get_object_or_404(query, number=part_number)
+    return render(request, 'shop/seller_part.html', {'part': part})
+
+
+@seller_required
+@require_POST
+def seller_fulfillment(request, part_number, line_id, action):
+    part = get_object_or_404(seller_parts(request.user), number=part_number)
+    get_object_or_404(part.lines, pk=line_id)
+    form = QuantityForm(request.POST)
+    if form.is_valid() and fulfill_line(None, line_id, form.cleaned_data['quantity'], action, part=part):
+        messages.success(request, 'Отгрузка зарегистрирована.' if action == 'ship' else 'Возврат зарегистрирован.')
+    else:
+        messages.error(request, 'Действие недоступно: проверьте состояние оплаты и количество по позиции.')
+    return redirect('seller_part', part_number=part_number)
 
 
 @staff_required

@@ -7,6 +7,7 @@
     <div>
         <p class="eyebrow">Код {{ product.sku }}</p>
         <h1>{{ product.name }}</h1>
+        <p>Продавец: {{ product.seller.name }}</p>
         <p>{{ product.description|linebreaksbr }}</p>
         <p class="price large-price">{{ product.price|floatformat:2 }} ₽</p>
         <p>{% include 'shop/stock.html' %}</p>

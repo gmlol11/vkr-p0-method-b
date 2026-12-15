@@ -1,0 +1,9 @@
+{% with figures=part.settlement %}
+<dl class="settlement">
+    <dt>Исходная оплата части</dt><dd>{{ figures.paid|floatformat:2 }} ₽</dd>
+    <dt>Возвраты</dt><dd>{{ figures.refunded|floatformat:2 }} ₽</dd>
+    <dt>База комиссии</dt><dd>{{ figures.base|floatformat:2 }} ₽</dd>
+    <dt>Комиссия ({{ part.rate|floatformat:2 }}%)</dt><dd>{{ figures.commission|floatformat:2 }} ₽</dd>
+    <dt>К выплате</dt><dd>{{ figures.payable|floatformat:2 }} ₽</dd>
+</dl>
+{% endwith %}
