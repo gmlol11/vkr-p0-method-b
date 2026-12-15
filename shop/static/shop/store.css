@@ -83,6 +83,7 @@ input.qty { width: 92px; }
 .receipt li { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--line); padding-block: 8px; }
 .receipt small { display: block; color: var(--muted); }
 .receipt strong { text-align: right; }
+.receipt .controls { margin-top: 8px; }
 .history { display: grid; gap: 12px; }
 .history-item { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
 .history-item p:last-child { margin-bottom: 0; }

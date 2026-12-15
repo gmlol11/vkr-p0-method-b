@@ -1,4 +1,5 @@
 from functools import wraps
+from uuid import uuid4
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -7,9 +8,9 @@ from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_safe, require_POST
 
-from .forms import CheckoutForm, QuantityForm, RegisterForm
-from .models import Account, Order, Product
-from .services import CART_KEY, place_order, quote_cart, simulate_payment
+from .forms import MAX_QUANTITY, CheckoutForm, PaymentDeliveryForm, QuantityForm, RegisterForm
+from .models import Account, Order, PaymentEvent, Product
+from .services import CART_KEY, cancel_order, deliver_payment, fulfill_line, place_order, quote_cart
 
 
 def buyer_required(view):
@@ -18,6 +19,16 @@ def buyer_required(view):
     def wrapped(request, *args, **kwargs):
         if request.user.is_staff:
             return HttpResponseForbidden('Это действие доступно только покупателю.')
+        return view(request, *args, **kwargs)
+    return wrapped
+
+
+def staff_required(view):
+    @login_required
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if not request.user.is_staff:
+            return HttpResponseForbidden('Это действие доступно только сотруднику.')
         return view(request, *args, **kwargs)
     return wrapped
 
@@ -55,8 +66,10 @@ def cart_change(request, sku, action):
         quantity = form.cleaned_data['quantity']
         if action == 'add':
             quantity += cart.get(sku, 0)
-        if quantity > product.stock:
-            messages.error(request, f'Недостаточно товара «{product.name}». Доступно: {product.stock}.')
+        if quantity > MAX_QUANTITY:
+            messages.error(request, 'Количество превышает допустимый размер позиции.')
+        elif quantity > product.available_stock:
+            messages.error(request, f'Недостаточно товара «{product.name}». Доступно: {product.available_stock}.')
         else:
             cart[sku] = quantity
             request.session[CART_KEY] = cart
@@ -100,7 +113,8 @@ def checkout(request):
 @buyer_required
 @require_safe
 def history(request):
-    return render(request, 'shop/history.html', {'orders': Order.objects.filter(buyer=request.user)})
+    orders = Order.objects.filter(buyer=request.user).prefetch_related('lines')
+    return render(request, 'shop/history.html', {'orders': orders})
 
 
 @login_required
@@ -110,12 +124,60 @@ def order_detail(request, number):
     if not request.user.is_staff:
         orders = orders.filter(buyer=request.user)
     order = get_object_or_404(orders, number=number)
-    return render(request, 'shop/order.html', {'order': order, 'can_pay': not request.user.is_staff})
+    event = order.payment_events.filter(applied=True).first() if request.user.is_staff else None
+    return render(request, 'shop/order.html', {'order': order, 'event': event})
 
 
 @buyer_required
 @require_POST
 def pay(request, number):
-    if not simulate_payment(request.user, number, request.POST.get('outcome', 'success')):
+    if deliver_payment(number, request.POST.get('outcome', 'success'), uuid4(), buyer=request.user) != 'applied':
         messages.error(request, 'Оплата недоступна: заказ уже обработан или выбран неверный исход.')
     return redirect('order', number=number)
+
+
+@login_required
+@require_POST
+def cancel(request, number):
+    if cancel_order(request.user, number):
+        messages.success(request, 'Заказ отменён, резерв освобождён.')
+    else:
+        messages.error(request, 'Отменить можно только заказ, ожидающий оплаты.')
+    return redirect('order', number=number)
+
+
+@staff_required
+@require_POST
+def fulfillment(request, number, line_id, action):
+    form = QuantityForm(request.POST)
+    if form.is_valid() and fulfill_line(number, line_id, form.cleaned_data['quantity'], action):
+        messages.success(request, 'Отгрузка зарегистрирована.' if action == 'ship' else 'Возврат зарегистрирован.')
+    else:
+        messages.error(request, 'Действие недоступно: проверьте состояние оплаты и количество по позиции.')
+    return redirect('order', number=number)
+
+
+@staff_required
+@require_http_methods(['GET', 'POST'])
+def payment_simulator(request):
+    result = None
+    if request.method == 'POST':
+        form = PaymentDeliveryForm(request.POST)
+        if form.is_valid():
+            result = deliver_payment(**form.cleaned_data)
+    else:
+        form = PaymentDeliveryForm(initial={
+            'event_id': request.GET.get('event_id') or uuid4(),
+            'number': request.GET.get('number', ''),
+            'outcome': request.GET.get('outcome', PaymentEvent.Outcome.SUCCESS),
+        })
+    descriptions = {
+        'applied': 'Событие применено. Результат оплаты сохранён в заказе.',
+        'duplicate': 'Повтор события: состояние заказа и остатки не изменены.',
+        'conflict': 'Конфликт: этот идентификатор уже связан с другим заказом или исходом.',
+        'closed': 'Оплата уже закрыта. Событие принято без изменения заказа и остатков.',
+        'missing': 'Заказ с таким номером не найден.',
+    }
+    return render(request, 'shop/payment_simulator.html', {
+        'form': form, 'result': descriptions.get(result), 'result_code': result,
+    })

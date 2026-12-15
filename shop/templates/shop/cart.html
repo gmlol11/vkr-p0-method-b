@@ -10,7 +10,7 @@
             <div>
                 <p class="eyebrow">{{ line.sku }}</p>
                 <h2>{% if line.product %}<a href="{% url 'product' line.sku %}">{{ line.product.name }}</a>{% else %}Товар недоступен{% endif %}</h2>
-                {% if line.product %}<p class="muted">{{ line.product.price|floatformat:2 }} ₽ за шт. · На складе: {{ line.product.stock }}</p>{% endif %}
+                {% if line.product %}<p class="muted">{{ line.product.price|floatformat:2 }} ₽ за шт. · Доступно: {{ line.product.available_stock }}</p>{% endif %}
                 {% if not line.available %}<p class="notice error">Недостаточно товара для выбранного количества ({{ line.quantity }}).</p>{% endif %}
             </div>
             <strong class="price">{{ line.subtotal|floatformat:2 }} ₽</strong>

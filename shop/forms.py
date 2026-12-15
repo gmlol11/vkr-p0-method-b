@@ -1,7 +1,9 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 
-from .models import Account, normalize_email
+from .models import Account, PaymentEvent, normalize_email
+
+MAX_QUANTITY = 2_147_483_647
 
 
 class LoginForm(AuthenticationForm):
@@ -37,7 +39,13 @@ class WholeNumberField(forms.IntegerField):
 
 
 class QuantityForm(forms.Form):
-    quantity = WholeNumberField(min_value=1, max_value=2_147_483_647)
+    quantity = WholeNumberField(min_value=1, max_value=MAX_QUANTITY)
+
+
+class PaymentDeliveryForm(forms.Form):
+    event_id = forms.UUIDField(label='Идентификатор события (UUID)')
+    number = forms.UUIDField(label='Номер заказа')
+    outcome = forms.ChoiceField(label='Исход', choices=PaymentEvent.Outcome.choices)
 
 
 class CheckoutForm(forms.Form):

@@ -1,0 +1,14 @@
+{% if line.remaining_to_ship %}
+<form class="controls" method="post" action="{% url 'ship' order.number line.pk %}">
+    {% csrf_token %}
+    <label>К отгрузке <input class="qty" name="quantity" type="number" min="1" max="{{ line.remaining_to_ship|stringformat:'d' }}" value="1" required></label>
+    <button class="button secondary">Отгрузить</button>
+</form>
+{% endif %}
+{% if line.remaining_to_return %}
+<form class="controls" method="post" action="{% url 'return_line' order.number line.pk %}">
+    {% csrf_token %}
+    <label>К возврату <input class="qty" name="quantity" type="number" min="1" max="{{ line.remaining_to_return|stringformat:'d' }}" value="1" required></label>
+    <button class="button secondary">Принять возврат</button>
+</form>
+{% endif %}

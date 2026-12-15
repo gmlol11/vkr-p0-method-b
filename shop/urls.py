@@ -18,4 +18,8 @@ urlpatterns = [
     path('orders/', views.history, name='history'),
     path('orders/<uuid:number>/', views.order_detail, name='order'),
     path('orders/<uuid:number>/pay/', views.pay, name='pay'),
+    path('orders/<uuid:number>/cancel/', views.cancel, name='cancel'),
+    path('orders/<uuid:number>/lines/<int:line_id>/ship/', views.fulfillment, {'action': 'ship'}, name='ship'),
+    path('orders/<uuid:number>/lines/<int:line_id>/return/', views.fulfillment, {'action': 'return'}, name='return_line'),
+    path('staff/payment-simulator/', views.payment_simulator, name='payment_simulator'),
 ]
