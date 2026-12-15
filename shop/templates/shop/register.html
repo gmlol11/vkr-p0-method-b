@@ -1,0 +1,12 @@
+{% extends 'shop/base.html' %}
+{% block title %}Регистрация{% endblock %}
+{% block content %}
+<div class="panel narrow">
+    <h1>Регистрация</h1>
+    <form method="post" class="stack">
+        {% csrf_token %}{{ form.as_p }}
+        <button class="button">Создать аккаунт</button>
+    </form>
+    <p>Есть аккаунт? <a href="{% url 'login' %}">Войти</a></p>
+</div>
+{% endblock %}

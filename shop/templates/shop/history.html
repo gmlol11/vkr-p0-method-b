@@ -1,0 +1,13 @@
+{% extends 'shop/base.html' %}
+{% block title %}Мои заказы{% endblock %}
+{% block content %}
+<h1>Мои заказы</h1>
+<div class="history">
+{% for order in orders %}
+    <article class="panel history-item">
+        <div><p class="eyebrow">{{ order.created|date:'d.m.Y H:i' }}</p><h2><a href="{% url 'order' order.number %}">Заказ № {{ order.number }}</a></h2></div>
+        <div><span class="pill neutral">{{ order.get_status_display }}</span><p class="price">{{ order.total|floatformat:2 }} ₽</p></div>
+    </article>
+{% empty %}<div class="panel"><p>У вас ещё нет заказов.</p><a href="{% url 'catalog' %}">Перейти в каталог</a></div>{% endfor %}
+</div>
+{% endblock %}
