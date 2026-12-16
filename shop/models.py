@@ -3,10 +3,13 @@ from decimal import Decimal
 
 from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.models import AbstractUser
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from .settlements import calculate_settlement
+
+
+MAX_COMMISSION_CAP = Decimal('999999.99')
 
 
 def normalize_email(email):
@@ -55,17 +58,35 @@ def commission_rate_field():
     return models.DecimalField('ставка комиссии, %', max_digits=5, decimal_places=2)
 
 
+def commission_cap_field(*, editable=True):
+    return models.DecimalField(
+        'предел комиссии, ₽', max_digits=8, decimal_places=2, null=True, blank=True, editable=editable,
+        validators=[MinValueValidator(0), MaxValueValidator(MAX_COMMISSION_CAP)],
+    )
+
+
+def commission_cap_bounds(name):
+    return models.CheckConstraint(
+        condition=models.Q(commission_cap__isnull=True) | models.Q(commission_cap__gte=0, commission_cap__lte=MAX_COMMISSION_CAP),
+        name=name,
+    )
+
+
 class Seller(models.Model):
     code = models.SlugField('код', unique=True)
     name = models.CharField('название', max_length=200)
     rate = commission_rate_field()
+    commission_cap = commission_cap_field()
     account = models.OneToOneField(Account, models.SET_NULL, null=True, blank=True, related_name='seller_profile')
 
     class Meta:
         verbose_name = 'продавец'
         verbose_name_plural = 'продавцы'
         ordering = ['code']
-        constraints = [models.CheckConstraint(condition=models.Q(rate__gte=0, rate__lte=100), name='seller_rate_bounds')]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(rate__gte=0, rate__lte=100), name='seller_rate_bounds'),
+            commission_cap_bounds('seller_commission_cap_bounds'),
+        ]
 
     def __str__(self):
         return f'{self.code} — {self.name}'
@@ -170,16 +191,21 @@ class OrderPart(models.Model):
     seller = models.ForeignKey(Seller, models.PROTECT)
     seller_name = models.CharField(max_length=200)
     rate = commission_rate_field()
+    commission_cap = commission_cap_field(editable=False)
 
     @property
     def settlement(self):
-        return calculate_settlement(paid=self.order.status == Order.Status.PAID, rate=self.rate, lines=self.lines.all())
+        return calculate_settlement(
+            paid=self.order.status == Order.Status.PAID, rate=self.rate,
+            commission_cap=self.commission_cap, lines=self.lines.all(),
+        )
 
     class Meta:
         ordering = ['pk']
         constraints = [
             models.UniqueConstraint(fields=['order', 'seller'], name='unique_seller_per_order'),
             models.CheckConstraint(condition=models.Q(rate__gte=0, rate__lte=100), name='order_part_rate_bounds'),
+            commission_cap_bounds('order_part_commission_cap_bounds'),
         ]
 
 
