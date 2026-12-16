@@ -5,7 +5,7 @@ from django.contrib import admin
 from django.urls import reverse
 from django.utils.html import format_html
 
-from .forms import MAX_QUANTITY, WholeNumberField
+from .forms import MAX_QUANTITY, CommissionCapField, WholeNumberField
 from .models import Order, OrderLine, Product, Seller
 
 admin.site.site_header = 'Бумага — управление магазином'
@@ -74,13 +74,16 @@ class SellerAdminForm(forms.ModelForm):
 
     class Meta:
         model = Seller
-        fields = ('rate',)
+        fields = ('rate', 'commission_cap')
+        field_classes = {'commission_cap': CommissionCapField}
+        localized_fields = ('commission_cap',)
+        help_texts = {'commission_cap': 'От 0,00 до 999 999,99 ₽. Оставьте пустым, если предела нет.'}
 
 
 @admin.register(Seller)
 class SellerAdmin(admin.ModelAdmin):
     form = SellerAdminForm
-    fields = ('code', 'name', 'rate')
+    fields = ('code', 'name', 'rate', 'commission_cap')
     readonly_fields = ('code', 'name')
     list_display = ('code', 'name', 'rate')
 

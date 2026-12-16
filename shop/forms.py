@@ -1,9 +1,20 @@
+import re
+
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 
 from .models import Account, PaymentEvent, normalize_email
 
 MAX_QUANTITY = 2_147_483_647
+
+
+class CommissionCapField(forms.DecimalField):
+    def to_python(self, value):
+        text = '' if value is None else str(value).strip()
+        amount_pattern = r'(?:[0-9]+|[0-9]{1,3}(?:[ \u00a0\u202f][0-9]{3})+)(?:[.,][0-9]{1,2})?'
+        if text and not re.fullmatch(amount_pattern, text):
+            raise forms.ValidationError('Введите сумму в рублях с точностью до копейки.')
+        return super().to_python(re.sub(r'[ \u00a0\u202f]', '', text).replace(',', '.'))
 
 
 class LoginForm(AuthenticationForm):
