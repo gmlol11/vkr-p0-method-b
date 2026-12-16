@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal
 
 from django import forms
@@ -68,19 +69,33 @@ class ProductAdmin(admin.ModelAdmin):
         return False
 
 
+class CommissionCapField(forms.DecimalField):
+    def to_python(self, value):
+        if isinstance(value, str):
+            value = value.strip()
+            if value and not re.fullmatch(r'[0-9]+(?:[.,][0-9]+)?', value):
+                raise forms.ValidationError('Введите сумму в рублях без разделителей тысяч.')
+            value = value.replace(',', '.')
+        return super().to_python(value)
+
+
 class SellerAdminForm(forms.ModelForm):
     rate = forms.DecimalField(label='Ставка комиссии, %', min_value=Decimal('0'), max_value=Decimal('100'),
                               max_digits=5, decimal_places=2, localize=True)
 
     class Meta:
         model = Seller
-        fields = ('rate',)
+        fields = ('rate', 'commission_cap')
+        field_classes = {'commission_cap': CommissionCapField}
+        localized_fields = ('commission_cap',)
+        help_texts = {'commission_cap': 'От 0,00 до 999 999,99 ₽, не более двух знаков после запятой. '
+                                        'Пустое поле — без предела. Изменение действует только на новые заказы.'}
 
 
 @admin.register(Seller)
 class SellerAdmin(admin.ModelAdmin):
     form = SellerAdminForm
-    fields = ('code', 'name', 'rate')
+    fields = ('code', 'name', 'rate', 'commission_cap')
     readonly_fields = ('code', 'name')
     list_display = ('code', 'name', 'rate')
 

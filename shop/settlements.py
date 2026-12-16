@@ -14,7 +14,7 @@ class Settlement:
     payable: Decimal = ZERO
 
 
-def calculate_settlement(*, paid, rate, lines):
+def calculate_settlement(*, paid, rate, lines, commission_cap=None):
     if not paid:
         return Settlement()
     with localcontext() as context:
@@ -26,4 +26,6 @@ def calculate_settlement(*, paid, rate, lines):
             refunded += line.price * line.returned
         base = original - refunded
         commission = (base * rate / 100).quantize(ZERO, rounding=ROUND_HALF_UP)
+        if commission_cap is not None:
+            commission = min(commission, commission_cap)
         return Settlement(original, refunded, base, commission, base - commission)

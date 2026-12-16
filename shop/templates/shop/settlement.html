@@ -3,6 +3,7 @@
     <dt>Исходная оплата части</dt><dd>{{ figures.paid|floatformat:2 }} ₽</dd>
     <dt>Возвраты</dt><dd>{{ figures.refunded|floatformat:2 }} ₽</dd>
     <dt>База комиссии</dt><dd>{{ figures.base|floatformat:2 }} ₽</dd>
+    <dt>Предел комиссии при оформлении</dt><dd>{% if part.commission_cap is None %}Без предела{% else %}{{ part.commission_cap|floatformat:2 }} ₽{% endif %}</dd>
     <dt>Комиссия ({{ part.rate|floatformat:2 }}%)</dt><dd>{{ figures.commission|floatformat:2 }} ₽</dd>
     <dt>К выплате</dt><dd>{{ figures.payable|floatformat:2 }} ₽</dd>
 </dl>
